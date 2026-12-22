@@ -1,0 +1,47 @@
+"""Application settings, loaded from environment variables and the repo-root .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_ROOT / ".env", REPO_ROOT / "backend" / ".env"),
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # LLM
+    groq_api_key: SecretStr | None = None
+
+    # Database
+    database_url: str = "postgresql+asyncpg://trip:trip@localhost:5433/tripplanner"
+
+    # Providers: "mock" is the generated dataset. Real adapters (e.g. a Cleartrip or
+    # IRCTC partner API) register under their own names without touching callers.
+    flight_provider: Literal["mock"] = "mock"
+    train_provider: Literal["mock"] = "mock"
+    bus_provider: Literal["mock"] = "mock"
+    hotel_provider: Literal["mock"] = "mock"
+    weather_provider: Literal["open_meteo", "climate"] = "open_meteo"
+
+    # Synthetic data
+    data_seed: int = 42
+
+    # Outbound HTTP
+    http_timeout_seconds: float = 8.0
+    http_max_retries: int = 2
+    open_meteo_forecast_url: str = "https://api.open-meteo.com/v1/forecast"
+    open_meteo_archive_url: str = "https://archive-api.open-meteo.com/v1/archive"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

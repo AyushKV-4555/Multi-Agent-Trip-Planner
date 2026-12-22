@@ -1,0 +1,455 @@
+{
+  "_note": "Hand-curated reference data. Coordinates are approximate (good to ~1 km for cities, a few km for areas). Season profiles drive synthetic demand/pricing.",
+  "cities": [
+    {"id": "delhi", "name": "Delhi", "state": "Delhi", "lat": 28.6139, "lon": 77.2090, "tier": "metro", "terrain": "plain",
+     "tags": ["heritage", "food", "shopping", "business"], "season": "plains_north", "cost_index": 1.2,
+     "aliases": ["New Delhi", "Dilli", "NCR", "DEL"],
+     "airport": {"code": "DEL", "name": "Indira Gandhi International Airport", "lat": 28.5562, "lon": 77.1000, "size": "hub"},
+     "station": {"code": "NDLS", "name": "New Delhi", "lat": 28.6430, "lon": 77.2195},
+     "areas": [
+       {"name": "Connaught Place", "lat": 28.6315, "lon": 77.2167, "tags": ["central", "shopping", "business"]},
+       {"name": "Paharganj", "lat": 28.6448, "lon": 77.2130, "tags": ["budget", "near_station", "backpacker"]},
+       {"name": "Aerocity", "lat": 28.5507, "lon": 77.1210, "tags": ["airport", "business", "upscale"]},
+       {"name": "Hauz Khas", "lat": 28.5494, "lon": 77.2001, "tags": ["nightlife", "upscale", "food"]},
+       {"name": "Karol Bagh", "lat": 28.6519, "lon": 77.1909, "tags": ["budget", "shopping"]}
+     ]},
+    {"id": "mumbai", "name": "Mumbai", "state": "Maharashtra", "lat": 19.0760, "lon": 72.8777, "tier": "metro", "terrain": "coastal",
+     "tags": ["business", "food", "nightlife", "heritage"], "season": "general", "cost_index": 1.35,
+     "aliases": ["Bombay", "BOM"],
+     "airport": {"code": "BOM", "name": "Chhatrapati Shivaji Maharaj International Airport", "lat": 19.0896, "lon": 72.8656, "size": "hub"},
+     "station": {"code": "CSMT", "name": "Chhatrapati Shivaji Maharaj Terminus", "lat": 18.9398, "lon": 72.8355},
+     "areas": [
+       {"name": "Colaba", "lat": 18.9067, "lon": 72.8147, "tags": ["heritage", "sea_view", "central"]},
+       {"name": "Bandra West", "lat": 19.0596, "lon": 72.8295, "tags": ["nightlife", "upscale", "sea_view"]},
+       {"name": "Andheri East", "lat": 19.1136, "lon": 72.8697, "tags": ["airport", "business"]},
+       {"name": "Juhu", "lat": 19.1075, "lon": 72.8263, "tags": ["beach", "upscale"]},
+       {"name": "Fort", "lat": 18.9340, "lon": 72.8355, "tags": ["budget", "near_station", "heritage"]}
+     ]},
+    {"id": "bengaluru", "name": "Bengaluru", "state": "Karnataka", "lat": 12.9716, "lon": 77.5946, "tier": "metro", "terrain": "plain",
+     "tags": ["business", "food", "nightlife"], "season": "general", "cost_index": 1.2,
+     "aliases": ["Bangalore", "BLR", "Bengaluru City"],
+     "airport": {"code": "BLR", "name": "Kempegowda International Airport", "lat": 13.1986, "lon": 77.7066, "size": "hub"},
+     "station": {"code": "SBC", "name": "KSR Bengaluru City", "lat": 12.9781, "lon": 77.5695},
+     "areas": [
+       {"name": "MG Road", "lat": 12.9756, "lon": 77.6050, "tags": ["central", "shopping", "nightlife"]},
+       {"name": "Indiranagar", "lat": 12.9784, "lon": 77.6408, "tags": ["nightlife", "food", "upscale"]},
+       {"name": "Whitefield", "lat": 12.9698, "lon": 77.7500, "tags": ["business"]},
+       {"name": "Majestic", "lat": 12.9767, "lon": 77.5713, "tags": ["budget", "near_station"]},
+       {"name": "Hebbal", "lat": 13.0358, "lon": 77.5970, "tags": ["airport", "business", "lake"]}
+     ]},
+    {"id": "chennai", "name": "Chennai", "state": "Tamil Nadu", "lat": 13.0827, "lon": 80.2707, "tier": "metro", "terrain": "coastal",
+     "tags": ["heritage", "beach", "food", "culture"], "season": "south_coastal", "cost_index": 1.0,
+     "aliases": ["Madras", "MAA"],
+     "airport": {"code": "MAA", "name": "Chennai International Airport", "lat": 12.9941, "lon": 80.1709, "size": "hub"},
+     "station": {"code": "MAS", "name": "Chennai Central", "lat": 13.0827, "lon": 80.2757},
+     "areas": [
+       {"name": "Egmore", "lat": 13.0732, "lon": 80.2609, "tags": ["central", "budget", "near_station"]},
+       {"name": "T. Nagar", "lat": 13.0418, "lon": 80.2341, "tags": ["shopping", "food"]},
+       {"name": "Besant Nagar", "lat": 13.0002, "lon": 80.2668, "tags": ["beach", "upscale"]},
+       {"name": "Guindy", "lat": 13.0067, "lon": 80.2206, "tags": ["business", "airport"]}
+     ]},
+    {"id": "kolkata", "name": "Kolkata", "state": "West Bengal", "lat": 22.5726, "lon": 88.3639, "tier": "metro", "terrain": "plain",
+     "tags": ["heritage", "food", "culture"], "season": "plains_east", "cost_index": 0.95,
+     "aliases": ["Calcutta", "CCU"],
+     "airport": {"code": "CCU", "name": "Netaji Subhas Chandra Bose International Airport", "lat": 22.6547, "lon": 88.4467, "size": "hub"},
+     "station": {"code": "HWH", "name": "Howrah Junction", "lat": 22.5839, "lon": 88.3425},
+     "areas": [
+       {"name": "Park Street", "lat": 22.5535, "lon": 88.3520, "tags": ["central", "nightlife", "food"]},
+       {"name": "Esplanade", "lat": 22.5646, "lon": 88.3510, "tags": ["central", "budget", "heritage"]},
+       {"name": "Salt Lake", "lat": 22.5800, "lon": 88.4150, "tags": ["business"]},
+       {"name": "New Town", "lat": 22.5925, "lon": 88.4847, "tags": ["airport", "business", "upscale"]}
+     ]},
+    {"id": "hyderabad", "name": "Hyderabad", "state": "Telangana", "lat": 17.3850, "lon": 78.4867, "tier": "metro", "terrain": "plain",
+     "tags": ["heritage", "food", "business"], "season": "general", "cost_index": 1.05,
+     "aliases": ["Secunderabad", "Cyberabad", "HYD"],
+     "airport": {"code": "HYD", "name": "Rajiv Gandhi International Airport", "lat": 17.2403, "lon": 78.4294, "size": "hub"},
+     "station": {"code": "SC", "name": "Secunderabad Junction", "lat": 17.4337, "lon": 78.5016},
+     "areas": [
+       {"name": "Banjara Hills", "lat": 17.4126, "lon": 78.4482, "tags": ["upscale", "food"]},
+       {"name": "Charminar", "lat": 17.3616, "lon": 78.4747, "tags": ["heritage", "old_city", "budget", "food"]},
+       {"name": "HITEC City", "lat": 17.4435, "lon": 78.3772, "tags": ["business"]},
+       {"name": "Secunderabad", "lat": 17.4399, "lon": 78.4983, "tags": ["near_station", "budget"]}
+     ]},
+    {"id": "pune", "name": "Pune", "state": "Maharashtra", "lat": 18.5204, "lon": 73.8567, "tier": "large", "terrain": "plain",
+     "tags": ["heritage", "food", "business"], "season": "general", "cost_index": 1.0,
+     "aliases": ["Poona", "PNQ"],
+     "airport": {"code": "PNQ", "name": "Pune International Airport", "lat": 18.5822, "lon": 73.9197, "size": "large"},
+     "station": {"code": "PUNE", "name": "Pune Junction", "lat": 18.5289, "lon": 73.8744},
+     "areas": [
+       {"name": "Koregaon Park", "lat": 18.5362, "lon": 73.8940, "tags": ["upscale", "nightlife", "food"]},
+       {"name": "Shivajinagar", "lat": 18.5308, "lon": 73.8475, "tags": ["central", "budget", "near_station"]},
+       {"name": "Hinjewadi", "lat": 18.5912, "lon": 73.7389, "tags": ["business"]}
+     ]},
+    {"id": "ahmedabad", "name": "Ahmedabad", "state": "Gujarat", "lat": 23.0225, "lon": 72.5714, "tier": "large", "terrain": "plain",
+     "tags": ["heritage", "food", "business"], "season": "plains_west", "cost_index": 0.9,
+     "aliases": ["Amdavad", "AMD"],
+     "airport": {"code": "AMD", "name": "Sardar Vallabhbhai Patel International Airport", "lat": 23.0772, "lon": 72.6347, "size": "large"},
+     "station": {"code": "ADI", "name": "Ahmedabad Junction", "lat": 23.0260, "lon": 72.6010},
+     "areas": [
+       {"name": "Old City", "lat": 23.0258, "lon": 72.5873, "tags": ["heritage", "old_city", "budget", "food"]},
+       {"name": "SG Highway", "lat": 23.0300, "lon": 72.5070, "tags": ["business", "upscale"]},
+       {"name": "Ashram Road", "lat": 23.0350, "lon": 72.5660, "tags": ["central", "riverside"]}
+     ]},
+    {"id": "jaipur", "name": "Jaipur", "state": "Rajasthan", "lat": 26.9124, "lon": 75.7873, "tier": "large", "terrain": "plain",
+     "tags": ["heritage", "culture", "shopping", "food"], "season": "heritage_rajasthan", "cost_index": 0.95,
+     "aliases": ["Pink City", "JAI"],
+     "airport": {"code": "JAI", "name": "Jaipur International Airport", "lat": 26.8242, "lon": 75.8122, "size": "large"},
+     "station": {"code": "JP", "name": "Jaipur Junction", "lat": 26.9196, "lon": 75.7880},
+     "areas": [
+       {"name": "Old City", "lat": 26.9239, "lon": 75.8267, "tags": ["heritage", "old_city", "shopping", "budget"]},
+       {"name": "MI Road", "lat": 26.9157, "lon": 75.8090, "tags": ["central", "shopping", "near_station"]},
+       {"name": "Amer Road", "lat": 26.9600, "lon": 75.8400, "tags": ["heritage", "hill_view", "upscale"]},
+       {"name": "Malviya Nagar", "lat": 26.8549, "lon": 75.8243, "tags": ["airport", "business"]}
+     ]},
+    {"id": "lucknow", "name": "Lucknow", "state": "Uttar Pradesh", "lat": 26.8467, "lon": 80.9462, "tier": "large", "terrain": "plain",
+     "tags": ["heritage", "food", "culture"], "season": "plains_north", "cost_index": 0.85,
+     "aliases": ["LKO"],
+     "airport": {"code": "LKO", "name": "Chaudhary Charan Singh International Airport", "lat": 26.7606, "lon": 80.8893, "size": "large"},
+     "station": {"code": "LKO", "name": "Lucknow Charbagh", "lat": 26.8317, "lon": 80.9200},
+     "areas": [
+       {"name": "Hazratganj", "lat": 26.8500, "lon": 80.9460, "tags": ["central", "shopping"]},
+       {"name": "Gomti Nagar", "lat": 26.8560, "lon": 81.0040, "tags": ["upscale", "business"]},
+       {"name": "Chowk", "lat": 26.8700, "lon": 80.9100, "tags": ["heritage", "old_city", "food", "budget"]}
+     ]},
+    {"id": "kochi", "name": "Kochi", "state": "Kerala", "lat": 9.9312, "lon": 76.2673, "tier": "large", "terrain": "coastal",
+     "tags": ["heritage", "backwaters", "food", "culture"], "season": "kerala", "cost_index": 1.0,
+     "aliases": ["Cochin", "Ernakulam", "COK"],
+     "airport": {"code": "COK", "name": "Cochin International Airport", "lat": 10.1520, "lon": 76.4019, "size": "large"},
+     "station": {"code": "ERS", "name": "Ernakulam Junction", "lat": 9.9710, "lon": 76.2915},
+     "areas": [
+       {"name": "Fort Kochi", "lat": 9.9658, "lon": 76.2421, "tags": ["heritage", "sea_view", "old_city", "food"]},
+       {"name": "MG Road Ernakulam", "lat": 9.9770, "lon": 76.2810, "tags": ["central", "shopping", "near_station", "budget"]},
+       {"name": "Marine Drive", "lat": 9.9816, "lon": 76.2770, "tags": ["waterfront", "upscale"]}
+     ]},
+    {"id": "goa", "name": "Goa", "state": "Goa", "lat": 15.4909, "lon": 73.8278, "tier": "large", "terrain": "coastal",
+     "tags": ["beach", "nightlife", "heritage", "food"], "season": "beach", "cost_index": 1.25,
+     "aliases": ["Panaji", "Panjim", "Madgaon", "Margao", "North Goa", "South Goa", "GOI"],
+     "airport": {"code": "GOI", "name": "Goa International Airport (Dabolim)", "lat": 15.3808, "lon": 73.8314, "size": "large"},
+     "station": {"code": "MAO", "name": "Madgaon Junction", "lat": 15.2669, "lon": 73.9706},
+     "areas": [
+       {"name": "Calangute-Baga", "lat": 15.5494, "lon": 73.7535, "tags": ["beach", "nightlife", "north_goa"]},
+       {"name": "Anjuna", "lat": 15.5733, "lon": 73.7400, "tags": ["beach", "nightlife", "backpacker", "north_goa"]},
+       {"name": "Panaji", "lat": 15.4989, "lon": 73.8278, "tags": ["central", "heritage", "riverside"]},
+       {"name": "Palolem", "lat": 15.0100, "lon": 74.0232, "tags": ["beach", "quiet", "south_goa"]},
+       {"name": "Colva", "lat": 15.2799, "lon": 73.9220, "tags": ["beach", "family", "south_goa", "near_station"]}
+     ]},
+    {"id": "chandigarh", "name": "Chandigarh", "state": "Chandigarh", "lat": 30.7333, "lon": 76.7794, "tier": "large", "terrain": "plain",
+     "tags": ["business", "gateway", "food"], "season": "plains_north", "cost_index": 1.0,
+     "aliases": ["Tricity", "Mohali", "Panchkula", "IXC"],
+     "airport": {"code": "IXC", "name": "Shaheed Bhagat Singh International Airport", "lat": 30.6735, "lon": 76.7885, "size": "medium"},
+     "station": {"code": "CDG", "name": "Chandigarh Junction", "lat": 30.7020, "lon": 76.8227},
+     "areas": [
+       {"name": "Sector 17", "lat": 30.7398, "lon": 76.7827, "tags": ["central", "shopping"]},
+       {"name": "Sector 35", "lat": 30.7238, "lon": 76.7600, "tags": ["budget", "food"]},
+       {"name": "Sukhna Lake", "lat": 30.7421, "lon": 76.8188, "tags": ["lake", "quiet", "upscale"]}
+     ]},
+    {"id": "amritsar", "name": "Amritsar", "state": "Punjab", "lat": 31.6340, "lon": 74.8723, "tier": "medium", "terrain": "plain",
+     "tags": ["spiritual", "heritage", "food"], "season": "plains_north", "cost_index": 0.8,
+     "aliases": ["ATQ"],
+     "airport": {"code": "ATQ", "name": "Sri Guru Ram Dass Jee International Airport", "lat": 31.7096, "lon": 74.7973, "size": "medium"},
+     "station": {"code": "ASR", "name": "Amritsar Junction", "lat": 31.6328, "lon": 74.8676},
+     "areas": [
+       {"name": "Golden Temple Area", "lat": 31.6200, "lon": 74.8765, "tags": ["spiritual", "old_city", "budget", "food"]},
+       {"name": "Ranjit Avenue", "lat": 31.6560, "lon": 74.8650, "tags": ["upscale", "business"]},
+       {"name": "Lawrence Road", "lat": 31.6400, "lon": 74.8600, "tags": ["central", "food", "near_station"]}
+     ]},
+    {"id": "varanasi", "name": "Varanasi", "state": "Uttar Pradesh", "lat": 25.3176, "lon": 82.9739, "tier": "medium", "terrain": "plain",
+     "tags": ["spiritual", "heritage", "culture", "food"], "season": "plains_north", "cost_index": 0.75,
+     "aliases": ["Banaras", "Benares", "Kashi", "VNS"],
+     "airport": {"code": "VNS", "name": "Lal Bahadur Shastri International Airport", "lat": 25.4524, "lon": 82.8593, "size": "medium"},
+     "station": {"code": "BSB", "name": "Varanasi Junction", "lat": 25.3263, "lon": 82.9864},
+     "areas": [
+       {"name": "Dashashwamedh Ghat", "lat": 25.3070, "lon": 83.0104, "tags": ["ghats", "riverside", "old_city", "spiritual", "budget"]},
+       {"name": "Assi Ghat", "lat": 25.2867, "lon": 83.0060, "tags": ["ghats", "riverside", "quiet", "backpacker"]},
+       {"name": "Cantonment", "lat": 25.3350, "lon": 82.9760, "tags": ["central", "business", "near_station", "upscale"]}
+     ]},
+    {"id": "guwahati", "name": "Guwahati", "state": "Assam", "lat": 26.1445, "lon": 91.7362, "tier": "medium", "terrain": "plain",
+     "tags": ["gateway", "spiritual", "nature"], "season": "northeast", "cost_index": 0.85,
+     "aliases": ["Gauhati", "GAU"],
+     "airport": {"code": "GAU", "name": "Lokpriya Gopinath Bordoloi International Airport", "lat": 26.1061, "lon": 91.5859, "size": "medium"},
+     "station": {"code": "GHY", "name": "Guwahati", "lat": 26.1820, "lon": 91.7510},
+     "areas": [
+       {"name": "Paltan Bazaar", "lat": 26.1820, "lon": 91.7550, "tags": ["budget", "near_station"]},
+       {"name": "GS Road", "lat": 26.1500, "lon": 91.7800, "tags": ["central", "shopping", "business"]},
+       {"name": "Uzan Bazaar", "lat": 26.1900, "lon": 91.7530, "tags": ["riverside", "quiet"]}
+     ]},
+    {"id": "srinagar", "name": "Srinagar", "state": "Jammu and Kashmir", "lat": 34.0837, "lon": 74.7973, "tier": "medium", "terrain": "mountain",
+     "tags": ["nature", "lake", "hill", "romantic"], "season": "kashmir", "cost_index": 1.1,
+     "aliases": ["Kashmir", "SXR"],
+     "airport": {"code": "SXR", "name": "Srinagar International Airport", "lat": 33.9871, "lon": 74.7742, "size": "medium"},
+     "station": null,
+     "areas": [
+       {"name": "Dal Lake Boulevard", "lat": 34.0950, "lon": 74.8400, "tags": ["lake", "houseboat", "scenic"]},
+       {"name": "Lal Chowk", "lat": 34.0700, "lon": 74.8100, "tags": ["central", "shopping", "budget"]},
+       {"name": "Rajbagh", "lat": 34.0650, "lon": 74.8250, "tags": ["upscale", "riverside"]}
+     ]},
+    {"id": "thiruvananthapuram", "name": "Thiruvananthapuram", "state": "Kerala", "lat": 8.5241, "lon": 76.9366, "tier": "medium", "terrain": "coastal",
+     "tags": ["beach", "spiritual", "heritage"], "season": "kerala", "cost_index": 0.9,
+     "aliases": ["Trivandrum", "Kovalam", "TRV"],
+     "airport": {"code": "TRV", "name": "Thiruvananthapuram International Airport", "lat": 8.4821, "lon": 76.9200, "size": "medium"},
+     "station": {"code": "TVC", "name": "Thiruvananthapuram Central", "lat": 8.4875, "lon": 76.9520},
+     "areas": [
+       {"name": "Kovalam", "lat": 8.4004, "lon": 76.9787, "tags": ["beach", "resort"]},
+       {"name": "East Fort", "lat": 8.4825, "lon": 76.9440, "tags": ["heritage", "central", "near_station", "budget"]},
+       {"name": "Technopark", "lat": 8.5580, "lon": 76.8810, "tags": ["business"]}
+     ]},
+    {"id": "bhubaneswar", "name": "Bhubaneswar", "state": "Odisha", "lat": 20.2961, "lon": 85.8245, "tier": "medium", "terrain": "plain",
+     "tags": ["heritage", "spiritual", "temples"], "season": "plains_east", "cost_index": 0.8,
+     "aliases": ["BBI"],
+     "airport": {"code": "BBI", "name": "Biju Patnaik International Airport", "lat": 20.2444, "lon": 85.8178, "size": "medium"},
+     "station": {"code": "BBS", "name": "Bhubaneswar", "lat": 20.2650, "lon": 85.8430},
+     "areas": [
+       {"name": "Old Town", "lat": 20.2380, "lon": 85.8340, "tags": ["heritage", "temples", "budget"]},
+       {"name": "Saheed Nagar", "lat": 20.2900, "lon": 85.8450, "tags": ["central", "shopping"]},
+       {"name": "Patia", "lat": 20.3500, "lon": 85.8200, "tags": ["business", "upscale"]}
+     ]},
+    {"id": "indore", "name": "Indore", "state": "Madhya Pradesh", "lat": 22.7196, "lon": 75.8577, "tier": "medium", "terrain": "plain",
+     "tags": ["food", "business"], "season": "general", "cost_index": 0.8,
+     "aliases": ["IDR"],
+     "airport": {"code": "IDR", "name": "Devi Ahilyabai Holkar Airport", "lat": 22.7217, "lon": 75.8011, "size": "medium"},
+     "station": {"code": "INDB", "name": "Indore Junction", "lat": 22.7170, "lon": 75.8680},
+     "areas": [
+       {"name": "Rajwada", "lat": 22.7187, "lon": 75.8551, "tags": ["heritage", "old_city", "food", "budget"]},
+       {"name": "Vijay Nagar", "lat": 22.7533, "lon": 75.8937, "tags": ["business", "shopping", "upscale"]},
+       {"name": "Palasia", "lat": 22.7240, "lon": 75.8850, "tags": ["central"]}
+     ]},
+    {"id": "udaipur", "name": "Udaipur", "state": "Rajasthan", "lat": 24.5854, "lon": 73.7125, "tier": "medium", "terrain": "plain",
+     "tags": ["heritage", "lake", "romantic", "culture"], "season": "heritage_rajasthan", "cost_index": 1.15,
+     "aliases": ["City of Lakes", "UDR"],
+     "airport": {"code": "UDR", "name": "Maharana Pratap Airport", "lat": 24.6177, "lon": 73.8961, "size": "small"},
+     "station": {"code": "UDZ", "name": "Udaipur City", "lat": 24.5660, "lon": 73.7140},
+     "areas": [
+       {"name": "Lake Pichola", "lat": 24.5760, "lon": 73.6830, "tags": ["lake", "heritage", "old_city", "scenic"]},
+       {"name": "Fateh Sagar", "lat": 24.6000, "lon": 73.6760, "tags": ["lake", "quiet", "upscale"]},
+       {"name": "Hiran Magri", "lat": 24.5650, "lon": 73.7200, "tags": ["budget", "near_station"]}
+     ]},
+    {"id": "jodhpur", "name": "Jodhpur", "state": "Rajasthan", "lat": 26.2389, "lon": 73.0243, "tier": "small", "terrain": "desert",
+     "tags": ["heritage", "desert", "culture"], "season": "heritage_rajasthan", "cost_index": 0.9,
+     "aliases": ["Blue City", "JDH"],
+     "airport": {"code": "JDH", "name": "Jodhpur Airport", "lat": 26.2511, "lon": 73.0489, "size": "small"},
+     "station": {"code": "JU", "name": "Jodhpur Junction", "lat": 26.2840, "lon": 73.0230},
+     "areas": [
+       {"name": "Clock Tower", "lat": 26.2950, "lon": 73.0240, "tags": ["old_city", "heritage", "budget", "near_station"]},
+       {"name": "Mehrangarh Foothills", "lat": 26.2980, "lon": 73.0180, "tags": ["heritage", "fort_view", "scenic"]},
+       {"name": "Ratanada", "lat": 26.2700, "lon": 73.0400, "tags": ["upscale", "airport"]}
+     ]},
+    {"id": "jaisalmer", "name": "Jaisalmer", "state": "Rajasthan", "lat": 26.9157, "lon": 70.9083, "tier": "small", "terrain": "desert",
+     "tags": ["desert", "heritage", "adventure"], "season": "desert", "cost_index": 0.95,
+     "aliases": ["Golden City", "JSA"],
+     "airport": {"code": "JSA", "name": "Jaisalmer Airport", "lat": 26.8887, "lon": 70.8650, "size": "small"},
+     "station": {"code": "JSM", "name": "Jaisalmer", "lat": 26.9180, "lon": 70.9330},
+     "areas": [
+       {"name": "Fort Area", "lat": 26.9124, "lon": 70.9126, "tags": ["heritage", "old_city", "fort_view"]},
+       {"name": "Sam Sand Dunes", "lat": 26.8370, "lon": 70.5050, "tags": ["desert", "camps", "adventure"]},
+       {"name": "Gandhi Colony", "lat": 26.9200, "lon": 70.9300, "tags": ["budget", "central", "near_station"]}
+     ]},
+    {"id": "agra", "name": "Agra", "state": "Uttar Pradesh", "lat": 27.1767, "lon": 78.0081, "tier": "medium", "terrain": "plain",
+     "tags": ["heritage"], "season": "plains_north", "cost_index": 0.85,
+     "aliases": ["AGR"],
+     "airport": {"code": "AGR", "name": "Agra Airport (Kheria)", "lat": 27.1558, "lon": 77.9609, "size": "small"},
+     "station": {"code": "AGC", "name": "Agra Cantt", "lat": 27.1590, "lon": 77.9960},
+     "areas": [
+       {"name": "Taj Ganj", "lat": 27.1700, "lon": 78.0420, "tags": ["heritage", "budget", "taj_view"]},
+       {"name": "Fatehabad Road", "lat": 27.1600, "lon": 78.0500, "tags": ["upscale"]},
+       {"name": "Sadar Bazaar", "lat": 27.1600, "lon": 78.0100, "tags": ["central", "shopping", "near_station"]}
+     ]},
+    {"id": "leh", "name": "Leh", "state": "Ladakh", "lat": 34.1526, "lon": 77.5771, "tier": "small", "terrain": "mountain",
+     "tags": ["adventure", "mountain", "spiritual", "nature"], "season": "himalayan", "cost_index": 1.1,
+     "aliases": ["Ladakh", "IXL"],
+     "airport": {"code": "IXL", "name": "Kushok Bakula Rimpochee Airport", "lat": 34.1359, "lon": 77.5465, "size": "small"},
+     "station": null,
+     "areas": [
+       {"name": "Main Bazaar", "lat": 34.1650, "lon": 77.5850, "tags": ["central", "shopping"]},
+       {"name": "Changspa", "lat": 34.1700, "lon": 77.5700, "tags": ["quiet", "budget", "backpacker"]},
+       {"name": "Fort Road", "lat": 34.1620, "lon": 77.5880, "tags": ["central", "upscale"]}
+     ]},
+    {"id": "dehradun", "name": "Dehradun", "state": "Uttarakhand", "lat": 30.3165, "lon": 78.0322, "tier": "medium", "terrain": "hill",
+     "tags": ["gateway", "nature"], "season": "general", "cost_index": 0.85,
+     "aliases": ["Doon", "DED"],
+     "airport": {"code": "DED", "name": "Jolly Grant Airport", "lat": 30.1897, "lon": 78.1803, "size": "small"},
+     "station": {"code": "DDN", "name": "Dehradun", "lat": 30.3150, "lon": 78.0330},
+     "areas": [
+       {"name": "Rajpur Road", "lat": 30.3400, "lon": 78.0600, "tags": ["upscale", "central"]},
+       {"name": "Clock Tower", "lat": 30.3240, "lon": 78.0420, "tags": ["central", "shopping", "budget", "near_station"]}
+     ]},
+    {"id": "coimbatore", "name": "Coimbatore", "state": "Tamil Nadu", "lat": 11.0168, "lon": 76.9558, "tier": "medium", "terrain": "plain",
+     "tags": ["business", "gateway"], "season": "general", "cost_index": 0.85,
+     "aliases": ["Kovai", "CJB"],
+     "airport": {"code": "CJB", "name": "Coimbatore International Airport", "lat": 11.0300, "lon": 77.0434, "size": "medium"},
+     "station": {"code": "CBE", "name": "Coimbatore Junction", "lat": 10.9960, "lon": 76.9670},
+     "areas": [
+       {"name": "RS Puram", "lat": 11.0080, "lon": 76.9500, "tags": ["upscale", "central"]},
+       {"name": "Gandhipuram", "lat": 11.0180, "lon": 76.9690, "tags": ["budget", "shopping", "near_station"]},
+       {"name": "Peelamedu", "lat": 11.0300, "lon": 77.0200, "tags": ["airport", "business"]}
+     ]},
+    {"id": "madurai", "name": "Madurai", "state": "Tamil Nadu", "lat": 9.9252, "lon": 78.1198, "tier": "medium", "terrain": "plain",
+     "tags": ["spiritual", "heritage", "temples", "food"], "season": "general", "cost_index": 0.8,
+     "aliases": ["Temple City", "IXM"],
+     "airport": {"code": "IXM", "name": "Madurai Airport", "lat": 9.8345, "lon": 78.0934, "size": "small"},
+     "station": {"code": "MDU", "name": "Madurai Junction", "lat": 9.9190, "lon": 78.1100},
+     "areas": [
+       {"name": "Meenakshi Temple Area", "lat": 9.9195, "lon": 78.1193, "tags": ["spiritual", "old_city", "budget", "near_station"]},
+       {"name": "KK Nagar", "lat": 9.9350, "lon": 78.1450, "tags": ["upscale", "quiet"]}
+     ]},
+    {"id": "mangaluru", "name": "Mangaluru", "state": "Karnataka", "lat": 12.9141, "lon": 74.8560, "tier": "medium", "terrain": "coastal",
+     "tags": ["beach", "food", "gateway"], "season": "south_coastal", "cost_index": 0.85,
+     "aliases": ["Mangalore", "IXE"],
+     "airport": {"code": "IXE", "name": "Mangaluru International Airport", "lat": 12.9613, "lon": 74.8901, "size": "small"},
+     "station": {"code": "MAQ", "name": "Mangaluru Central", "lat": 12.8640, "lon": 74.8420},
+     "areas": [
+       {"name": "Hampankatta", "lat": 12.8700, "lon": 74.8430, "tags": ["central", "budget", "near_station"]},
+       {"name": "Panambur", "lat": 12.9400, "lon": 74.8100, "tags": ["beach"]},
+       {"name": "Kadri", "lat": 12.8850, "lon": 74.8550, "tags": ["upscale", "quiet"]}
+     ]},
+    {"id": "visakhapatnam", "name": "Visakhapatnam", "state": "Andhra Pradesh", "lat": 17.6868, "lon": 83.2185, "tier": "medium", "terrain": "coastal",
+     "tags": ["beach", "nature"], "season": "south_coastal", "cost_index": 0.85,
+     "aliases": ["Vizag", "Vishakhapatnam", "VTZ"],
+     "airport": {"code": "VTZ", "name": "Visakhapatnam International Airport", "lat": 17.7212, "lon": 83.2245, "size": "medium"},
+     "station": {"code": "VSKP", "name": "Visakhapatnam Junction", "lat": 17.7215, "lon": 83.2896},
+     "areas": [
+       {"name": "RK Beach", "lat": 17.7140, "lon": 83.3230, "tags": ["beach", "sea_view", "central"]},
+       {"name": "Rushikonda", "lat": 17.7820, "lon": 83.3850, "tags": ["beach", "resort", "quiet"]},
+       {"name": "Dwaraka Nagar", "lat": 17.7280, "lon": 83.3050, "tags": ["budget", "shopping", "near_station"]}
+     ]},
+    {"id": "port_blair", "name": "Port Blair", "state": "Andaman and Nicobar Islands", "lat": 11.6234, "lon": 92.7265, "tier": "small", "terrain": "island",
+     "tags": ["beach", "islands", "adventure", "nature"], "season": "beach", "cost_index": 1.3,
+     "aliases": ["Sri Vijaya Puram", "Andaman", "Andamans", "IXZ"],
+     "airport": {"code": "IXZ", "name": "Veer Savarkar International Airport", "lat": 11.6412, "lon": 92.7297, "size": "small"},
+     "station": null,
+     "areas": [
+       {"name": "Aberdeen Bazaar", "lat": 11.6680, "lon": 92.7400, "tags": ["central", "budget", "shopping"]},
+       {"name": "Corbyn's Cove", "lat": 11.6450, "lon": 92.7520, "tags": ["beach", "resort"]}
+     ]},
+    {"id": "mysuru", "name": "Mysuru", "state": "Karnataka", "lat": 12.2958, "lon": 76.6394, "tier": "medium", "terrain": "plain",
+     "tags": ["heritage", "culture"], "season": "general", "cost_index": 0.85,
+     "aliases": ["Mysore", "MYQ"],
+     "airport": {"code": "MYQ", "name": "Mysuru Airport", "lat": 12.2300, "lon": 76.6560, "size": "small"},
+     "station": {"code": "MYS", "name": "Mysuru Junction", "lat": 12.3160, "lon": 76.6450},
+     "areas": [
+       {"name": "Palace Area", "lat": 12.3052, "lon": 76.6552, "tags": ["heritage", "central"]},
+       {"name": "Nazarbad", "lat": 12.3000, "lon": 76.6700, "tags": ["quiet", "upscale"]},
+       {"name": "Gokulam", "lat": 12.3300, "lon": 76.6300, "tags": ["quiet", "budget", "near_station"]}
+     ]},
+    {"id": "manali", "name": "Manali", "state": "Himachal Pradesh", "lat": 32.2432, "lon": 77.1892, "tier": "small", "terrain": "mountain",
+     "tags": ["hill", "adventure", "snow", "nature"], "season": "hill_north", "cost_index": 1.1,
+     "aliases": ["Kullu-Manali", "Kullu Manali"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Mall Road", "lat": 32.2430, "lon": 77.1890, "tags": ["central", "shopping"]},
+       {"name": "Old Manali", "lat": 32.2560, "lon": 77.1830, "tags": ["quiet", "backpacker", "nightlife"]},
+       {"name": "Solang Valley", "lat": 32.3160, "lon": 77.1580, "tags": ["adventure", "snow", "scenic", "mountain_view"]}
+     ]},
+    {"id": "shimla", "name": "Shimla", "state": "Himachal Pradesh", "lat": 31.1048, "lon": 77.1734, "tier": "small", "terrain": "mountain",
+     "tags": ["hill", "heritage", "snow"], "season": "hill_north", "cost_index": 1.1,
+     "aliases": ["Simla", "SLV"],
+     "airport": {"code": "SLV", "name": "Shimla Airport", "lat": 31.0818, "lon": 77.0680, "size": "small"},
+     "station": {"code": "SML", "name": "Shimla", "lat": 31.1030, "lon": 77.1600},
+     "areas": [
+       {"name": "Mall Road", "lat": 31.1040, "lon": 77.1720, "tags": ["central", "shopping", "heritage"]},
+       {"name": "Jakhoo", "lat": 31.1010, "lon": 77.1830, "tags": ["mountain_view", "quiet"]},
+       {"name": "Kufri", "lat": 31.0980, "lon": 77.2670, "tags": ["snow", "adventure", "scenic"]}
+     ]},
+    {"id": "rishikesh", "name": "Rishikesh", "state": "Uttarakhand", "lat": 30.0869, "lon": 78.2676, "tier": "small", "terrain": "hill",
+     "tags": ["spiritual", "adventure", "yoga", "nature"], "season": "rishikesh", "cost_index": 0.85,
+     "aliases": ["Hrishikesh"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Laxman Jhula", "lat": 30.1240, "lon": 78.3290, "tags": ["riverside", "backpacker", "cafes"]},
+       {"name": "Tapovan", "lat": 30.1280, "lon": 78.3200, "tags": ["yoga", "quiet", "budget"]},
+       {"name": "Ram Jhula", "lat": 30.1220, "lon": 78.3150, "tags": ["spiritual", "riverside"]}
+     ]},
+    {"id": "darjeeling", "name": "Darjeeling", "state": "West Bengal", "lat": 27.0410, "lon": 88.2663, "tier": "small", "terrain": "mountain",
+     "tags": ["hill", "tea", "heritage", "mountain_view"], "season": "hill_east", "cost_index": 1.0,
+     "aliases": ["Darjiling"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Chowrasta", "lat": 27.0440, "lon": 88.2660, "tags": ["central", "mountain_view", "shopping"]},
+       {"name": "Ghoom", "lat": 27.0090, "lon": 88.2470, "tags": ["quiet", "heritage", "budget"]}
+     ]},
+    {"id": "gangtok", "name": "Gangtok", "state": "Sikkim", "lat": 27.3389, "lon": 88.6065, "tier": "small", "terrain": "mountain",
+     "tags": ["hill", "spiritual", "adventure", "mountain_view"], "season": "hill_east", "cost_index": 1.05,
+     "aliases": ["Sikkim"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "MG Marg", "lat": 27.3290, "lon": 88.6120, "tags": ["central", "shopping"]},
+       {"name": "Tadong", "lat": 27.3150, "lon": 88.6000, "tags": ["quiet", "budget"]}
+     ]},
+    {"id": "ooty", "name": "Ooty", "state": "Tamil Nadu", "lat": 11.4102, "lon": 76.6950, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "nature", "lake"], "season": "hill_south", "cost_index": 1.0,
+     "aliases": ["Udhagamandalam", "Ootacamund", "Nilgiris"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Charing Cross", "lat": 11.4120, "lon": 76.7000, "tags": ["central", "shopping", "budget"]},
+       {"name": "Ooty Lake", "lat": 11.4070, "lon": 76.6880, "tags": ["lake", "scenic"]},
+       {"name": "Fern Hill", "lat": 11.3990, "lon": 76.6920, "tags": ["quiet", "upscale"]}
+     ]},
+    {"id": "munnar", "name": "Munnar", "state": "Kerala", "lat": 10.0889, "lon": 77.0595, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "tea", "nature"], "season": "hill_south", "cost_index": 1.0,
+     "aliases": [],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Munnar Town", "lat": 10.0880, "lon": 77.0600, "tags": ["central", "budget"]},
+       {"name": "Chithirapuram", "lat": 10.0430, "lon": 77.0640, "tags": ["tea_estates", "quiet", "scenic"]},
+       {"name": "Pallivasal", "lat": 10.0650, "lon": 77.0600, "tags": ["scenic", "resort"]}
+     ]},
+    {"id": "alleppey", "name": "Alleppey", "state": "Kerala", "lat": 9.4981, "lon": 76.3388, "tier": "small", "terrain": "coastal",
+     "tags": ["backwaters", "beach", "nature"], "season": "kerala", "cost_index": 0.95,
+     "aliases": ["Alappuzha"],
+     "airport": null,
+     "station": {"code": "ALLP", "name": "Alappuzha", "lat": 9.4900, "lon": 76.3200},
+     "areas": [
+       {"name": "Alleppey Beach", "lat": 9.4930, "lon": 76.3170, "tags": ["beach", "near_station"]},
+       {"name": "Punnamada", "lat": 9.5130, "lon": 76.3550, "tags": ["backwaters", "houseboat", "resort"]},
+       {"name": "Alleppey Town", "lat": 9.4980, "lon": 76.3380, "tags": ["central", "budget"]}
+     ]},
+    {"id": "coorg", "name": "Coorg", "state": "Karnataka", "lat": 12.4244, "lon": 75.7382, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "coffee", "nature"], "season": "hill_south", "cost_index": 1.05,
+     "aliases": ["Kodagu", "Madikeri"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Madikeri Town", "lat": 12.4200, "lon": 75.7380, "tags": ["central", "budget"]},
+       {"name": "Kushalnagar", "lat": 12.4580, "lon": 75.9580, "tags": ["quiet", "spiritual"]},
+       {"name": "Coffee Estates", "lat": 12.3500, "lon": 75.8000, "tags": ["coffee_estates", "resort", "scenic"]}
+     ]},
+    {"id": "hampi", "name": "Hampi", "state": "Karnataka", "lat": 15.3350, "lon": 76.4600, "tier": "small", "terrain": "plain",
+     "tags": ["heritage", "backpacker", "nature"], "season": "heritage_south", "cost_index": 0.75,
+     "aliases": ["Hosapete", "Hospet"],
+     "airport": null,
+     "station": {"code": "HPT", "name": "Hosapete Junction", "lat": 15.2689, "lon": 76.3909},
+     "areas": [
+       {"name": "Hampi Bazaar", "lat": 15.3350, "lon": 76.4600, "tags": ["heritage", "budget"]},
+       {"name": "Virupapur Gaddi", "lat": 15.3420, "lon": 76.4570, "tags": ["backpacker", "quiet", "riverside"]},
+       {"name": "Hosapete", "lat": 15.2690, "lon": 76.3870, "tags": ["central", "near_station", "upscale"]}
+     ]},
+    {"id": "puducherry", "name": "Puducherry", "state": "Puducherry", "lat": 11.9416, "lon": 79.8083, "tier": "small", "terrain": "coastal",
+     "tags": ["beach", "heritage", "french", "food"], "season": "south_coastal", "cost_index": 0.95,
+     "aliases": ["Pondicherry", "Pondy", "Auroville"],
+     "airport": null,
+     "station": {"code": "PDY", "name": "Puducherry", "lat": 11.9330, "lon": 79.8270},
+     "areas": [
+       {"name": "White Town", "lat": 11.9330, "lon": 79.8350, "tags": ["heritage", "french", "sea_view"]},
+       {"name": "Auroville", "lat": 12.0050, "lon": 79.8100, "tags": ["quiet", "spiritual"]},
+       {"name": "Heritage Town", "lat": 11.9370, "lon": 79.8280, "tags": ["central", "budget", "near_station"]}
+     ]},
+    {"id": "mount_abu", "name": "Mount Abu", "state": "Rajasthan", "lat": 24.5926, "lon": 72.7156, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "lake", "spiritual"], "season": "hill_rajasthan", "cost_index": 0.9,
+     "aliases": ["Abu"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Nakki Lake", "lat": 24.5950, "lon": 72.7100, "tags": ["lake", "central"]},
+       {"name": "Sunset Point", "lat": 24.5900, "lon": 72.6980, "tags": ["scenic", "quiet"]}
+     ]}
+  ],
+  "standalone_airports": [
+    {"code": "KUU", "name": "Kullu-Manali Airport (Bhuntar)", "lat": 31.8767, "lon": 77.1544, "size": "small"},
+    {"code": "IXB", "name": "Bagdogra International Airport", "lat": 26.6812, "lon": 88.3286, "size": "medium"},
+    {"code": "VDY", "name": "Jindal Vijaynagar Airport", "lat": 15.1750, "lon": 76.6340, "size": "small"}
+  ],
+  "standalone_stations": [
+    {"code": "NJP", "name": "New Jalpaiguri", "lat": 26.6830, "lon": 88.4440},
+    {"code": "HW", "name": "Haridwar Junction", "lat": 29.9480, "lon": 78.1600},
+    {"code": "ABR", "name": "Abu Road", "lat": 24.4800, "lon": 72.7830},
+    {"code": "KLK", "name": "Kalka", "lat": 30.8400, "lon": 76.9400},
+    {"code": "MTP", "name": "Mettupalayam", "lat": 11.2970, "lon": 76.9400}
+  ]
+}
