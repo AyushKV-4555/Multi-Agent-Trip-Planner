@@ -32,8 +32,19 @@ AREA_TAGS = ("beach", "nightlife", "quiet", "central", "near_station", "old_city
 
 class Intent(StrEnum):
     PLAN_TRIP = "plan_trip"          # new trip or adding details to the one being planned
+    QUESTION = "question"            # asks about the destination/travel, changes nothing
+    APPROVE = "approve"              # accepts the proposed plan
     GREETING = "greeting"
     OFF_TOPIC = "off_topic"          # not about domestic trip planning
+
+
+class Adjustment(StrEnum):
+    """Changes relative to the proposed plan that can't be expressed as a new field value."""
+    CHEAPER_HOTEL = "cheaper_hotel"
+    BETTER_HOTEL = "better_hotel"
+    DIFFERENT_HOTEL = "different_hotel"
+    CHEAPER_TRANSPORT = "cheaper_transport"
+    FASTER_TRANSPORT = "faster_transport"
 
 
 class TripDetailsExtraction(BaseModel):
@@ -70,7 +81,10 @@ class TripDetailsExtraction(BaseModel):
     selected_option: int | None = Field(None, description="1-based option number if the user picked "
                                                           "one of the options offered")
 
-    @field_validator("interests", "preferred_modes", "avoid_modes", "hotel_area_tags")
+    adjustments: list[Adjustment] | None = Field(
+        None, description="Only for changes to the proposed plan, e.g. 'a cheaper hotel'")
+
+    @field_validator("interests", "preferred_modes", "avoid_modes", "hotel_area_tags", "adjustments")
     @classmethod
     def _none_to_empty(cls, v):
         return v or []
@@ -79,6 +93,8 @@ class TripDetailsExtraction(BaseModel):
 class IntakeStatus(StrEnum):
     READY = "ready"
     CLARIFY = "clarify"
+    QUESTION = "question"
+    APPROVE = "approve"
     GREETING = "greeting"
     OFF_TOPIC = "off_topic"
 
@@ -90,6 +106,8 @@ class IntakeResult(BaseModel):
     reply: str | None = None
     pending: PendingQuestion | None = None
     changed_fields: list[str] = Field(default_factory=list)
+    adjustments: list[Adjustment] = Field(default_factory=list)
+    question_city_ids: list[str] = Field(default_factory=list)
 
 
 SYSTEM_PROMPT = """You extract trip-planning details for a domestic India trip planner.
@@ -97,6 +115,7 @@ Today is {today} ({weekday}). Resolve relative dates ("next Friday", "15th Jan",
 against today; a date without a year means its next occurrence.
 
 Already known about this trip (JSON): {known}
+A plan has been proposed to the user: {has_plan}
 {pending}
 Rules:
 - Extract ONLY what the latest user message states or clearly implies. Leave everything else null.
@@ -106,8 +125,13 @@ Rules:
 - Money is INR: "40k" = 40000, "1.5 lakh" = 150000. Per-person amounts go in budget_per_person.
 - If the user answers an offered option ("option 2", "the cheaper one", "go with the 16th"),
   set selected_option to its number.
-- intent=plan_trip for anything about the trip; greeting only for pure hello/thanks;
-  off_topic for anything unrelated to planning a trip within India."""
+- Relative changes to a proposed plan go in adjustments: "cheaper hotel" -> cheaper_hotel,
+  "nicer/better hotel" -> better_hotel, "another hotel" -> different_hotel,
+  "cheaper flights/travel" -> cheaper_transport, "faster/shorter journey" -> faster_transport.
+- intent: plan_trip for giving or changing trip details; question for a question about the
+  destination or travel that changes nothing ("is it safe?", "do I need a permit?", "what to
+  eat?"); approve only if a plan was proposed and the user accepts it ("looks good", "book it",
+  "go ahead"); greeting for pure hello/thanks; off_topic for anything unrelated to travel in India."""
 
 
 def _known_summary(r: TripRequest, travellers_confirmed: bool) -> str:
@@ -149,9 +173,9 @@ class IntakeAgent:
 
     async def handle(self, *, user_text: str, history: list[Message], request: TripRequest,
                      travellers_confirmed: bool, pending: PendingQuestion | None,
-                     today: dt.date) -> IntakeResult:
+                     today: dt.date, has_plan: bool = False) -> IntakeResult:
         system = SYSTEM_PROMPT.format(
-            today=today.isoformat(), weekday=today.strftime("%A"),
+            today=today.isoformat(), weekday=today.strftime("%A"), has_plan="yes" if has_plan else "no",
             known=_known_summary(request, travellers_confirmed), pending=_pending_text(pending))
         try:
             ex = await self._llm.structured(TripDetailsExtraction, system,
@@ -167,6 +191,20 @@ class IntakeAgent:
             return IntakeResult(status=IntakeStatus.GREETING, request=request,
                                 travellers_confirmed=travellers_confirmed, pending=pending,
                                 reply=GREETING)
+        if ex.intent is Intent.QUESTION and not _has_details(ex, include_places=False):
+            cities = []
+            for text in (ex.destination, ex.origin):
+                res = self._places.resolve_city(text) if text else None
+                if res and res.best and not res.ambiguous:
+                    cities.append(res.best.city.id)
+            if not cities and request.destination_city_id:
+                cities = [request.destination_city_id]
+            return IntakeResult(status=IntakeStatus.QUESTION, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending,
+                                question_city_ids=cities)
+        if ex.intent is Intent.APPROVE and not _has_details(ex):
+            return IntakeResult(status=IntakeStatus.APPROVE, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending)
         if ex.intent is Intent.OFF_TOPIC and not _has_details(ex):
             return IntakeResult(status=IntakeStatus.OFF_TOPIC, request=request,
                                 travellers_confirmed=travellers_confirmed, pending=pending,
@@ -287,7 +325,8 @@ class IntakeAgent:
                                 pending=PendingQuestion(kind=PendingKind.MISSING_INFO, text=question),
                                 reply=question)
         return IntakeResult(status=IntakeStatus.READY, request=new_request,
-                            travellers_confirmed=travellers_confirmed, changed_fields=changed)
+                            travellers_confirmed=travellers_confirmed, changed_fields=changed,
+                            adjustments=ex.adjustments)
 
     # ---------------------------------------------------------------- questions
 
@@ -333,9 +372,10 @@ class IntakeAgent:
         return msg
 
 
-def _has_details(ex: TripDetailsExtraction) -> bool:
-    return any([ex.origin, ex.destination, ex.start_date, ex.end_date, ex.duration_days,
-                ex.adults, ex.budget_total, ex.selected_option])
+def _has_details(ex: TripDetailsExtraction, include_places: bool = True) -> bool:
+    places = [ex.origin, ex.destination] if include_places else []
+    return any([*places, ex.start_date, ex.end_date, ex.duration_days, ex.adults,
+                ex.budget_total, ex.selected_option, ex.adjustments])
 
 
 def _friendly(msg: str) -> str:

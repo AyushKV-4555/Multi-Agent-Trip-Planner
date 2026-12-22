@@ -116,6 +116,11 @@ def render_plan(plan: TripPlan, places: PlaceDirectory) -> str:
     if shown:
         lines += ["", "### Things to know"]
         lines += [f"- {SEVERITY_ICON[i.severity]} {i.message}" for i in shown]
+    if plan.tips:
+        lines += ["", "### Local tips"]
+        lines += [f"- {t.text} [{i}]" for i, t in enumerate(plan.tips, 1)]
+        refs = " · ".join(f"[{i}] [{t.source.label}]({t.source.url})" for i, t in enumerate(plan.tips, 1))
+        lines.append(f"<sub>{refs}. Travel guide text: Wikivoyage contributors, CC BY-SA 4.0.</sub>")
     if plan.notes:
         lines += ["", "<sub>Search notes: " + " ".join(n.rstrip(".") + "." for n in plan.notes)
                   + "</sub>"]
@@ -187,12 +192,17 @@ class Presenter:
         self._llm = llm
         self._places = places
 
-    async def present(self, plan: TripPlan, use_llm: bool = True) -> str:
+    async def present(self, plan: TripPlan, use_llm: bool = True, changes: list[str] | None = None,
+                      previous_version: int | None = None) -> str:
         rendered = render_plan(plan, self._places)
-        if not use_llm:
-            return rendered
-        summary = await self.summarise(plan, rendered)
-        return f"{summary}\n\n{rendered}" if summary else rendered
+        head = ""
+        if changes:
+            head = (f"### What changed (v{previous_version} → v{plan.version})\n"
+                    + "\n".join(f"- {c}" for c in changes) + "\n\n")
+        elif previous_version is not None:
+            head = "_Nothing in the plan needed to change._\n\n"
+        summary = await self.summarise(plan, rendered) if use_llm and not changes else None
+        return head + (f"{summary}\n\n" if summary else "") + rendered
 
     async def summarise(self, plan: TripPlan, rendered: str) -> str | None:
         facts = json.dumps(plan_facts(plan, self._places), default=str, ensure_ascii=False)

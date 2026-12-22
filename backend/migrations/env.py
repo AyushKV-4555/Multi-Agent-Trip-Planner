@@ -15,6 +15,18 @@ if config.config_file_name and config.attributes.get("configure_logger", True):
 
 target_metadata = Base.metadata
 
+# Tables owned by other libraries (LangGraph's checkpointer creates and migrates its own).
+# Without this, autogenerate would propose dropping them.
+EXTERNAL_TABLE_PREFIXES = ("checkpoint",)
+
+
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    if type_ == "table" and reflected and compare_to is None:
+        return not name.startswith(EXTERNAL_TABLE_PREFIXES)
+    if type_ == "index" and reflected and compare_to is None:
+        return not obj.table.name.startswith(EXTERNAL_TABLE_PREFIXES)
+    return True
+
 
 def _url() -> str:
     return (
@@ -25,13 +37,15 @@ def _url() -> str:
 
 
 def run_migrations_offline() -> None:
-    context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True)
+    context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True,
+                      include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def _run_sync(connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(connection=connection, target_metadata=target_metadata,
+                      include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 

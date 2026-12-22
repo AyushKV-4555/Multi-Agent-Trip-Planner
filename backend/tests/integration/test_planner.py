@@ -6,72 +6,16 @@ to 2026-12-22, so prices and availability are reproducible.
 """
 
 import datetime as dt
-from dataclasses import replace
 
-import httpx
 import pytest
 
-from app.agents.intake import IntakeAgent, TripDetailsExtraction
-from app.agents.presenter import Presenter
-from app.agents.replanner import RecoveryDecision, Replanner
+from app.agents.replanner import RecoveryDecision
 from app.config import get_settings
 from app.domain.common import TransportMode
-from app.domain.plan import ActivityKind, IssueCode, TripPlan
-from app.graph.context import PlannerContext, build_context
-from app.graph.planner import TripPlanner
-from app.llm.base import LLMError
-from app.llm.fake import ScriptedLLM
+from app.domain.plan import IssueCode
+from tests.integration.helpers import assert_plan_invariants, ex, planner_with, scripted
 
 pytestmark = pytest.mark.integration
-
-
-def ex(**kw) -> TripDetailsExtraction:
-    return TripDetailsExtraction(intent=kw.pop("intent", "plan_trip"), **kw)
-
-
-@pytest.fixture(scope="session")
-async def base_ctx(sessions, clock) -> PlannerContext:
-    settings = get_settings().model_copy(update={"weather_provider": "climate"})
-    async with httpx.AsyncClient() as http:
-        return await build_context(settings, sessions, clock, http, llm=ScriptedLLM(),
-                                   narrate=False)
-
-
-def planner_with(base: PlannerContext, llm: ScriptedLLM) -> TripPlanner:
-    ctx = replace(base, llm=llm, intake=IntakeAgent(llm, base.providers.places),
-                  replanner=Replanner(llm, base.transport, base.clock),
-                  presenter=Presenter(llm, base.providers.places))
-    return TripPlanner(ctx)
-
-
-def scripted(*extractions, decision=None) -> ScriptedLLM:
-    llm = ScriptedLLM()
-    llm.script(TripDetailsExtraction, *extractions)
-    llm.script(RecoveryDecision, decision or LLMError("supervisor offline: use fallback order"))
-    return llm
-
-
-def assert_plan_invariants(plan: TripPlan) -> None:
-    """Properties every presented plan must satisfy, whatever the scenario."""
-    r = plan.request
-    assert plan.outbound is not None
-    if plan.return_journey:
-        assert plan.return_journey.departure > plan.outbound.arrival
-    if plan.stay:
-        assert plan.stay.check_out == r.end_date
-        assert plan.stay.check_in >= r.start_date
-        if plan.outbound.arrival.hour < 6:
-            assert plan.stay.check_in < plan.outbound.arrival.date(), "room ready on arrival"
-    c = plan.costs
-    assert c.total == c.outbound + c.return_ + c.stay + c.activities + c.daily_expenses
-    for day in plan.days:
-        prev_end = None
-        for a in day.activities:
-            assert a.end >= a.start
-            if prev_end and a.kind is ActivityKind.ATTRACTION:
-                assert a.start >= prev_end, f"overlap on {day.date}"
-            if a.kind is ActivityKind.ATTRACTION:
-                prev_end = a.end
 
 
 async def test_happy_path_goa(base_ctx):

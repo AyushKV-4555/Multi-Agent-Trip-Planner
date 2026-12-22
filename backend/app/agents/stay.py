@@ -24,6 +24,11 @@ MAX_CANDIDATES = 10
 class StayRelaxation(BaseModel):
     stars_down: int = Field(default=0, ge=0, le=3, description="Widen the star range downwards")
     drop_area_preference: bool = False
+    # Constraints relative to a proposed plan ("cheaper hotel", "a better one", "another one").
+    max_total: int | None = Field(default=None, description="Stay must cost less than this")
+    min_stars: int | None = Field(default=None, description="Raise the star floor")
+    min_rating: float | None = None
+    exclude_hotel_ids: list[int] = Field(default_factory=list)
 
 
 class StayOutcome(BaseModel):
@@ -36,7 +41,13 @@ def star_range(request: TripRequest, relax: StayRelaxation) -> tuple[int, int]:
     if request.preferences.min_hotel_stars:
         lo = max(lo, request.preferences.min_hotel_stars)
         hi = max(hi, lo)
-    return max(1, lo - relax.stars_down), hi
+    lo = max(1, lo - relax.stars_down)
+    if relax.min_stars:
+        lo = max(lo, relax.min_stars)
+        hi = max(hi, lo)
+    if relax.max_total:  # cheaper: allow going below the style's usual range
+        lo = max(1, lo - 1)
+    return lo, hi
 
 
 class StayAgent:
@@ -69,8 +80,13 @@ class StayAgent:
                          + (f" in areas tagged {list(tags)}" if tags else "") + ".")
             return StayOutcome(notes=list(dict.fromkeys(notes)))
 
-        candidates = _score([self._choice(o, request, focus) for o in offers.values()],
-                            request, focus)
+        choices = [self._choice(o, request, focus) for o in offers.values()]
+        constrained = [c for c in choices if _meets(c, relax)]
+        if constrained:
+            choices = constrained
+        else:  # keep the current options rather than failing the whole plan
+            notes.append("No other hotel matches that change, so the hotel options are unchanged.")
+        candidates = _score(choices, request, focus)
         candidates.sort(key=lambda c: -c.score)
         return StayOutcome(candidates=candidates[:MAX_CANDIDATES], notes=list(dict.fromkeys(notes)))
 
@@ -113,6 +129,12 @@ def _score(cands: list[StayChoice], request: TripRequest, focus: Coordinates | N
             score += h.stars * 4
         scored.append(c.model_copy(update={"score": round(max(0.0, min(score + 30, 100)), 1)}))
     return scored
+
+
+def _meets(c: StayChoice, relax: StayRelaxation) -> bool:
+    return ((relax.max_total is None or c.total_cost < relax.max_total)
+            and (relax.min_rating is None or c.hotel.rating >= relax.min_rating)
+            and c.hotel.id not in relax.exclude_hotel_ids)
 
 
 def stay_cost_from(choice: StayChoice, check_in: dt.date) -> int:

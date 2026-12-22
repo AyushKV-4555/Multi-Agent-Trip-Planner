@@ -94,3 +94,35 @@ def buses(sessions, places, clock) -> MockBusProvider:
 @pytest.fixture(scope="session")
 def hotels(sessions, places, clock) -> MockHotelProvider:
     return MockHotelProvider(sessions, places, clock)
+
+
+# ------------------------------------------------------------------ planner
+
+
+@pytest.fixture(scope="session")
+async def kb_indexed(sessions):
+    """A small knowledge base (a few cities + India-wide pages) with the hashing embedder:
+    real chunking, SQL and fusion; deterministic, instant, no model download."""
+    from app.knowledge.embeddings import HashingEmbedder
+    from app.knowledge.index import index_guides
+    n = await index_guides(sessions, HashingEmbedder(), force=True,
+                           city_ids={"goa", "gangtok", "leh", "jaipur", "agra", "manali"})
+    assert n > 100
+    return n
+
+
+@pytest.fixture(scope="session")
+async def base_ctx(sessions, clock, kb_indexed):
+    import httpx
+
+    from app.config import get_settings
+    from app.graph.context import build_context
+    from app.knowledge.embeddings import HashingEmbedder
+    from app.llm.fake import ScriptedLLM
+
+    settings = get_settings().model_copy(update={"weather_provider": "climate"})
+    async with httpx.AsyncClient() as http:
+        ctx = await build_context(settings, sessions, clock, http, llm=ScriptedLLM(),
+                                  embedder=HashingEmbedder(), narrate=False)
+    ctx.tips = False  # tips need their own scripted responses; tested separately
+    return ctx

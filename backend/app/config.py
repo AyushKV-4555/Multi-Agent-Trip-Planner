@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     hotel_provider: Literal["mock"] = "mock"
     weather_provider: Literal["open_meteo", "climate"] = "open_meteo"
 
+    # Conversation state: "postgres" survives restarts; "memory" is for quick experiments.
+    checkpointer: Literal["postgres", "memory"] = "postgres"
+
+    # Knowledge base. fastembed runs the model locally (ONNX, no GPU, no API key);
+    # "hashing" is a dependency-free keyword embedder used in tests.
+    embedding_provider: Literal["fastembed", "hashing"] = "fastembed"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: Path = Path.home() / ".cache" / "tripplanner" / "fastembed"
+    kb_min_similarity: float = 0.55  # below this a vector hit doesn't count as an answer
+
     # Synthetic data
     data_seed: int = 42
 

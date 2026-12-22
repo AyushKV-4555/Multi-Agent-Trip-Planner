@@ -5,8 +5,9 @@ request, such as *"4 days in Goa from Lucknow in January, 2 people, under ₹40k
 It handles the messy cases: no direct flight, sold-out dates, hill towns with no airport, monsoon
 weather, budget trade-offs, and changes after booking.
 
-> **Status: phase 2 of 7 complete.** The planner works end to end from the CLI: conversation,
-> parallel search, optimisation, itinerary, validation and self-correction. The API and UI come in phase 5.
+> **Status: phase 3 of 7 complete.** The planner works end to end from the CLI: conversation,
+> parallel search, optimisation, itinerary, validation, self-correction, grounded travel advice,
+> approval, partial re-planning and memory. Conversations survive restarts. The API and UI come in phase 5.
 > The original sequential prototype is kept in [`legacy/`](legacy/) for comparison.
 
 ## Roadmap
@@ -15,11 +16,70 @@ weather, budget trade-offs, and changes after booking.
 |---|---|---|
 | 1. Foundation | Domain models, provider interfaces, synthetic inventory, pricing engine, weather, tests | ✅ |
 | 2. Core planning | Intake (follow-up questions), supervisor, transport/stay agents, budget optimizer, validator + replan loop, itinerary | ✅ |
-| 3. Grounding & conversation | RAG knowledge base (pgvector), checkpointer, human approval, partial re-planning, memory | |
+| 3. Grounding & conversation | RAG knowledge base (pgvector), checkpointer, human approval, partial re-planning, memory | ✅ |
 | 4. Booking | Saga booking with undo, price drift, cancellation/refunds, disruption rebooking | |
 | 5. API & UI | FastAPI + SSE streaming, React UI with map, timeline, budget, plan diffs | |
 | 6. Quality | Guardrails, scenario tests, eval suite, Langfuse tracing, CI | |
 | 7. Ship | Docker Compose for everything, demo | |
+
+## Phase 3: grounding and conversation
+
+**Knowledge base (RAG).** About 50 Wikivoyage guides: every destination, plus India-wide and
+regional pages for rail travel, cuisine, Ladakh and Sikkim permits. They're fetched once into
+`data/reference/guides.json` with revision ids, split into about 2,200 passages, embedded
+locally (`BAAI/bge-small-en-v1.5` via ONNX, no API key) and stored in pgvector.
+
+- **Hybrid retrieval** (`knowledge/retriever.py`). An HNSW vector search and a Postgres
+  full-text search run side by side, and their rankings are merged with Reciprocal Rank Fusion.
+  Embeddings catch paraphrases ("is it safe at night"); keywords catch exact names an embedding
+  can blur ("Nathu La", "RAC").
+- **Scoping.** Results come from the destination's guide, its region (the Ladakh page only for
+  Leh) and India-wide pages, so Varanasi doesn't get Kerala's temple rules.
+- **Grounding is enforced in code.** Only passages that pass a relevance check reach the model.
+  Citations that point outside them are removed. An answer with no valid citation is replaced
+  by "I'd rather not guess". If the model is down, the best passage is quoted with its source.
+- **Where it's used.** Questions asked mid-conversation ("do we need a permit for Nathu La?")
+  get cited answers. Every plan gets up to four local tips, generated in a sixth parallel
+  branch, so they add no waiting time.
+
+**Approval step.** After presenting a valid plan, the graph pauses with LangGraph's
+`interrupt()`. The next message resumes the run: an approval saves the trip; a question gets an
+answer and the plan stays pending; a change triggers a re-plan. Booking (phase 4) happens only
+after approval.
+
+**Partial re-planning** (`graph/changes.py`). A change re-runs only what it affects:
+
+| Change | Searches re-run | Kept as is |
+|---|---|---|
+| "relaxed pace", new interests | none (itinerary only) | flights, hotel |
+| "stay in the old city", "a cheaper hotel" | hotel | flights |
+| "no flights", "faster journey" | transport | hotel |
+| new start date | outbound, hotel, weather, tips | return |
+| budget | none, but the optimizer may change anything | |
+
+Relative requests ("cheaper", "better", "another hotel", "faster") become constraints against
+the current plan. Each new version shows what changed, for example
+*"Hotel: Mahua Comforts (3★) → Basera Guest House (2★) · Total: ₹68,900 → ₹61,690"*.
+
+**Persistence and memory.**
+- **Conversations** are checkpointed in Postgres (`langgraph-checkpoint-postgres`), so
+  `--thread <id>` continues one after a restart.
+- **Plans** are stored as versions under a trip id such as `TRP-5L5WD5` (`trips`, `trip_plans`).
+- **Preferences** learned from approved trips (home city, diet, style, pace, modes to avoid)
+  pre-fill the next trip and are mentioned in the plan. `forget-profile <user>` deletes them.
+
+```bash
+python -m app.cli index-guides                                   # once: embed the guides
+python -m app.cli kb-search "permit for nathu la" --city gangtok
+python -m app.cli --today 2026-12-22 chat --user me --trace      # plan, ask, change, approve
+python -m app.cli --today 2026-12-22 chat --thread <id>          # resume after a restart
+```
+
+Two issues that only showed up in tests:
+- LangGraph revives Pydantic models without validating them, so after a restart nested models
+  came back as plain dicts. The in-memory saver never deserialises, which hid this.
+  `graph/checkpoint.py` re-validates on load.
+- On Windows, psycopg's async mode needs a selector event loop.
 
 ## Phase 2: the planner
 
@@ -124,6 +184,7 @@ averages after that, or whenever the API is down. Weather is advisory, so it nev
 | 38 stations, ~960 trains | Rajdhani, Shatabdi, Vande Bharat, Superfast, toy trains. Classes SL/3A/2A/1A/CC/EC, RAC/waitlist, 60-day booking window |
 | ~650 bus routes | Regional operators. Every road-only hill town is connected, and the Leh highways are seasonal |
 | ~550 hotels, ~1,490 room types | Fictional names. Hostels to 5★, resorts, heritage havelis, houseboats, desert camps. Refundable and non-refundable rates |
+| ~50 travel guides | Wikivoyage pages for every destination plus rail travel, cuisine and permit regions, about 2,200 passages (`data/reference/guides.json`). Text by Wikivoyage contributors, CC BY-SA 4.0 |
 | 307 attractions | Real sights with opening hours, closed days, seasons, fees and durations (`data/reference/attractions.json`). Hand-compiled; check the details before relying on them |
 | Climate normals | 5-year monthly averages per city from Open-Meteo history (`data/reference/climate_normals.json`) |
 
@@ -146,6 +207,7 @@ python -m venv .venv && .venv/Scripts/activate   # macOS/Linux: source .venv/bin
 pip install -e ".[dev]"
 alembic upgrade head
 python -m app.cli seed
+python -m app.cli index-guides             # downloads the embedding model once (~130 MB)
 ```
 
 Try the providers (add `--today YYYY-MM-DD` to pin the date that prices depend on):

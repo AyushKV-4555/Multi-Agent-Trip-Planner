@@ -18,7 +18,7 @@ TODAY = dt.date(2026, 12, 22)
 async def _extract(text: str) -> TripDetailsExtraction:
     from app.llm.groq import GroqLLM
     system = SYSTEM_PROMPT.format(today=TODAY.isoformat(), weekday=TODAY.strftime("%A"),
-                                  known="nothing yet", pending="none")
+                                  known="nothing yet", pending="none", has_plan="no")
     return await GroqLLM(get_settings()).structured(TripDetailsExtraction, system, [("user", text)])
 
 
@@ -45,3 +45,19 @@ async def test_option_selection_and_greeting():
     assert ex.selected_option == 2
     ex = await _extract("hello there!")
     assert ex.intent is Intent.GREETING
+
+
+async def test_question_approve_and_adjustment_intents():
+    from app.agents.intake import Adjustment
+    system = SYSTEM_PROMPT.format(today=TODAY.isoformat(), weekday=TODAY.strftime("%A"),
+                                  known='{"destination_city_id": "goa"}', pending="", has_plan="yes")
+    from app.llm.groq import GroqLLM
+    llm = GroqLLM(get_settings())
+
+    async def run(text):
+        return await llm.structured(TripDetailsExtraction, system, [("user", text)])
+
+    assert (await run("is it safe to swim at the beaches there?")).intent is Intent.QUESTION
+    assert (await run("looks great, go ahead and approve")).intent is Intent.APPROVE
+    ex = await run("can you find a cheaper hotel?")
+    assert ex.intent is Intent.PLAN_TRIP and Adjustment.CHEAPER_HOTEL in ex.adjustments

@@ -51,6 +51,9 @@ MAX_OPTIONS = 8
 class TransportRelaxation(BaseModel):
     nearby_gateways: bool = False
     min_confirm_probability: float = Field(default=0.8, ge=0, le=1)
+    # Constraints relative to a proposed plan, per direction ("cheaper", "faster").
+    max_cost: dict[str, int] = Field(default_factory=dict)
+    max_minutes: dict[str, int] = Field(default_factory=dict)
 
 
 class TransportOutcome(BaseModel):
@@ -92,6 +95,15 @@ class TransportAgent:
         journeys = [j for js, _ in results for j in js]
         notes = list(dict.fromkeys(n for _, ns in results for n in ns))
         journeys = _dedupe(journeys)
+        cap_cost, cap_min = relax.max_cost.get(direction), relax.max_minutes.get(direction)
+        if cap_cost or cap_min:
+            kept = [j for j in journeys if (not cap_cost or j.total_cost < cap_cost)
+                    and (not cap_min or j.door_to_door_minutes < cap_min)]
+            if kept:
+                journeys = kept
+            else:
+                notes.append(f"No {direction} option is {'cheaper' if cap_cost else 'faster'} "
+                             "than the current one.")
         scored = _score(journeys, request)
         return TransportOutcome(journeys=_diverse_top(scored, MAX_OPTIONS), notes=notes,
                                 searched_date=date)

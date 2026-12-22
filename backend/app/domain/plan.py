@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.domain.common import INR, DomainModel, TransportMode
+from app.domain.guide import GuideTip
 from app.domain.stay import HotelSummary, RoomOffer
 from app.domain.trip import TripRequest
 from app.domain.weather import DailyWeather
@@ -193,6 +194,7 @@ class TripPlan(BaseModel):
     issues: list[Issue] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list, description="Why some options are missing")
+    tips: list[GuideTip] = Field(default_factory=list, description="Grounded local advice")
     recovery_actions: list[str] = Field(default_factory=list,
                                         description="What the planner changed to make it work")
 

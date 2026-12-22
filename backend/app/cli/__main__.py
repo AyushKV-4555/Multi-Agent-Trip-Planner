@@ -9,6 +9,9 @@
     python -m app.cli buses delhi manali 2027-01-15
     python -m app.cli hotels goa 2027-01-15 2027-01-18 [--tags beach] [--max 6000]
     python -m app.cli weather goa 2027-01-15 2027-01-18
+    python -m app.cli fetch-guides              # refresh Wikivoyage guides (network)
+    python -m app.cli index-guides              # chunk + embed guides into pgvector
+    python -m app.cli kb-search "permit for nathu la" --city gangtok
     python -m app.cli chat                      # talk to the planner (needs GROQ_API_KEY)
     python -m app.cli plan "4 days in Goa from Lucknow from 15 Jan, 2 adults, 40k" -a "1"
 
@@ -60,6 +63,12 @@ async def _run(args: argparse.Namespace) -> int:
             if not data.climate:
                 print("  warning: no climate normals; run `python -m app.cli fetch-climate`")
             return 0
+        if args.cmd == "fetch-guides":
+            from app.knowledge.fetch import build_guides
+            print(f"Wrote {await build_guides()}")
+            return 0
+        if args.cmd in ("index-guides", "kb-search"):
+            return await _knowledge(args, settings, make_sessionmaker(engine))
         if args.cmd == "fetch-climate":
             from app.data.climate import build_climate_normals
             print(f"Wrote {await build_climate_normals()}")
@@ -68,6 +77,8 @@ async def _run(args: argparse.Namespace) -> int:
         clock: Clock = (FixedClock(dt.datetime.combine(args.today, dt.time(9, 0), tzinfo=IST))
                         if args.today else SystemClock())
         async with httpx.AsyncClient(timeout=settings.http_timeout_seconds) as http:
+            if args.cmd == "forget-profile":
+                return await _forget(settings, make_sessionmaker(engine), args.user)
             if args.cmd in ("chat", "plan"):
                 return await _converse(args, settings, make_sessionmaker(engine), clock, http)
             p = await build_providers(settings, make_sessionmaker(engine), clock, http)
@@ -159,43 +170,71 @@ async def _query(args: argparse.Namespace, p) -> int:
     return 2
 
 
+async def _knowledge(args, settings, sessions) -> int:
+    from app.knowledge.embeddings import make_embedder
+    from app.knowledge.index import index_guides
+    from app.knowledge.retriever import KnowledgeBase
+
+    embedder = make_embedder(settings)
+    if args.cmd == "index-guides":
+        def progress(done, total):
+            print(f"\r  embedded {done}/{total}", end="", flush=True)
+        n = await index_guides(sessions, embedder, force=args.force, progress=progress)
+        print(f"\nIndexed {n} chunks" if n else "Index already up to date (use --force)")
+        return 0
+    kb = KnowledgeBase(sessions, embedder, settings.kb_min_similarity)
+    for p in await kb.search(args.query, [args.city] if args.city else None, k=args.k):
+        flag = ("kw " if p.keyword_hit else "   ") + (f"sim {p.similarity:.2f}" if p.similarity else "")
+        print(f"\n[{p.score:.4f} {flag}] {p.label}  ({'ok' if kb.relevant(p) else 'weak'})")
+        print("   " + p.content[:300].replace("\n", " ") + ("…" if len(p.content) > 300 else ""))
+    return 0
+
+
 async def _converse(args, settings, sessions, clock, http) -> int:
+    from app.graph.checkpoint import open_checkpointer
     from app.graph.context import build_context
-    from app.graph.planner import TripPlanner
+    from app.graph.planner import STATE_TYPES, TripPlanner
 
     ctx = await build_context(settings, sessions, clock, http, narrate=not args.no_summary)
-    planner = TripPlanner(ctx)
-    thread = None
+    async with open_checkpointer(settings, STATE_TYPES) as saver:
+        planner = TripPlanner(ctx, saver)
+        thread = args.thread
 
-    async def turn(text: str) -> None:
-        nonlocal thread
-        print(f"\nyou> {text}")
-        result = await planner.chat(text, thread)
-        thread = result.thread_id
-        if args.trace:
-            for e in result.events:
-                print(f"  · {e}")
-        print(f"\nplanner>\n{result.reply}")
-
-    if args.cmd == "plan":
-        for text in [args.message, *args.answer]:
-            await turn(text)
-        return 0
-    print("Trip planner. Type your trip; 'quit' to exit.")
-    while True:
-        try:
-            text = (await asyncio.to_thread(input, "\nyou> ")).strip()
-        except (EOFError, KeyboardInterrupt):
-            return 0
-        if text.lower() in ("quit", "exit", "q"):
-            return 0
-        if text:
-            result = await planner.chat(text, thread)
+        async def turn(text: str) -> None:
+            nonlocal thread
+            result = await planner.chat(text, thread, user_id=args.user)
             thread = result.thread_id
             if args.trace:
                 for e in result.events:
                     print(f"  · {e}")
             print(f"\nplanner>\n{result.reply}")
+
+        if args.cmd == "plan":
+            for text in [args.message, *args.answer]:
+                print(f"\nyou> {text}")
+                await turn(text)
+            print(f"\n(thread {thread}; continue with --thread {thread})")
+            return 0
+        print("Trip planner. Type your trip; 'quit' to exit."
+              + (f" Resuming thread {thread}." if thread else ""))
+        while True:
+            try:
+                text = (await asyncio.to_thread(input, "\nyou> ")).strip()
+            except (EOFError, KeyboardInterrupt):
+                break
+            if text.lower() in ("quit", "exit", "q"):
+                break
+            if text:
+                await turn(text)
+        print(f"(thread {thread})")
+        return 0
+
+
+async def _forget(settings, sessions, user: str) -> int:
+    from app.db.repositories import ProfileRepository
+    gone = await ProfileRepository(sessions).forget(user)
+    print("Deleted saved preferences." if gone else "No saved preferences for that user.")
+    return 0
 
 
 def main() -> int:
@@ -233,6 +272,13 @@ def main() -> int:
     w.add_argument("start", type=_date)
     w.add_argument("end", type=_date)
 
+    sub.add_parser("fetch-guides")
+    sub.add_parser("index-guides").add_argument("--force", action="store_true")
+    k = sub.add_parser("kb-search")
+    k.add_argument("query")
+    k.add_argument("--city")
+    k.add_argument("-k", type=int, default=5)
+
     for name in ("chat", "plan"):
         c = sub.add_parser(name)
         if name == "plan":
@@ -241,11 +287,16 @@ def main() -> int:
                            help="Follow-up message(s), sent in order")
         c.add_argument("--trace", action="store_true", help="Show what each agent did")
         c.add_argument("--no-summary", action="store_true", help="Skip the LLM summary")
+        c.add_argument("--thread", help="Continue an earlier conversation (survives restarts)")
+        c.add_argument("--user", help="User id for saved preferences (long-term memory)")
+    sub.add_parser("forget-profile").add_argument("user")
 
     args = parser.parse_args()
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")  # ₹ on Windows consoles
-    return asyncio.run(_run(args))
+    # psycopg (Postgres checkpointer) can't use Windows' default Proactor loop.
+    loop_factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    return asyncio.run(_run(args), loop_factory=loop_factory)
 
 
 if __name__ == "__main__":

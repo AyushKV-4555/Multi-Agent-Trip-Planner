@@ -7,9 +7,12 @@ deterministic demand model, the way an airline's revenue system prices a schedul
 
 import datetime as dt
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
+    Computed,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -18,8 +21,10 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    UniqueConstraint,
+    func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -256,3 +261,89 @@ class DatasetMetaRow(Base):
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
     created_on: Mapped[dt.date] = mapped_column(Date)
+
+
+# --------------------------------------------------------------------- knowledge base
+
+EMBEDDING_DIM = 384  # BAAI/bge-small-en-v1.5
+
+
+class KbChunkRow(Base):
+    """A passage of a travel guide, searchable by meaning (pgvector) and by keywords (tsvector)."""
+
+    __tablename__ = "kb_chunks"
+    __table_args__ = (
+        Index("ix_kb_chunks_embedding", "embedding", postgresql_using="hnsw",
+              postgresql_with={"m": 16, "ef_construction": 64},
+              postgresql_ops={"embedding": "vector_cosine_ops"}),
+        Index("ix_kb_chunks_tsv", "tsv", postgresql_using="gin"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    doc_title: Mapped[str] = mapped_column(String(120))
+    city_id: Mapped[str | None] = mapped_column(String(40), index=True,
+                                                comment="NULL = applies India-wide or to a region")
+    section: Mapped[str] = mapped_column(String(80))
+    chunk_index: Mapped[int] = mapped_column(SmallInteger)
+    content: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(Text)
+    revid: Mapped[int] = mapped_column(Integer)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english', section || ' ' || content)", persisted=True))
+
+
+class KbMetaRow(Base):
+    """Which guides and which embedding model built the index (re-index if either changes)."""
+
+    __tablename__ = "kb_meta"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
+# --------------------------------------------------------------------- trips and users
+
+
+class TripRow(Base):
+    """A trip being planned in one conversation thread; plans are versioned underneath."""
+
+    __tablename__ = "trips"
+
+    id: Mapped[str] = mapped_column(String(12), primary_key=True, comment="e.g. TRP-7K2Q9M")
+    thread_id: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(20), comment="draft | approved")
+    current_version: Mapped[int] = mapped_column(Integer)
+    approved_version: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())
+    plans: Mapped[list["TripPlanRow"]] = relationship(back_populates="trip",
+                                                      order_by="TripPlanRow.version")
+
+
+class TripPlanRow(Base):
+    __tablename__ = "trip_plans"
+    __table_args__ = (UniqueConstraint("trip_id", "version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    plan: Mapped[dict] = mapped_column(JSONB)
+    total_cost: Mapped[int] = mapped_column(Integer)
+    is_valid: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    trip: Mapped[TripRow] = relationship(back_populates="plans")
+
+
+class UserProfileRow(Base):
+    """Long-term memory: stable preferences learned from approved trips. Deletable on request."""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    preferences: Mapped[dict] = mapped_column(JSONB)
+    trips_approved: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())

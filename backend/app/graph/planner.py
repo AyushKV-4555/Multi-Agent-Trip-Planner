@@ -1,33 +1,37 @@
 """The planner graph: one conversation turn per invocation, state kept by the checkpointer.
 
-    intake ──► respond                                   (question / greeting / off-topic)
-       │
-       └──► prepare ─┬─► outbound ─┐
-                     ├─► return ───┤
-                     ├─► stay ─────┼─► optimize ─► itinerary ─► validate ─┬─► present
-                     └─► weather ──┘                                      │
-                         ▲                                                ▼
-                         └────────────── (automatic fix) ───────────── replan ──► ask / present
+  load_profile ─► intake ─┬─► respond ───────────────────► END, or back to await_approval
+                          ├─► advise (RAG answer) ─► respond
+                          ├─► finalize (approve: save trip, learn preferences) ─► END
+                          └─► prepare ─┬─► outbound ─┐
+                                       ├─► return ───┤
+                                       ├─► stay ─────┼─► optimize ─► itinerary ─► validate
+                                       ├─► weather ──┤                               │
+                                       └─► guide ────┘               ┌── ok ─────────┴── errors ──┐
+                                           ▲                         ▼                            ▼
+                                           │          present ─► await_approval (interrupt)    replan
+                                           └──────────── automatic fix ─────────────────────────┘ │
+                                                                                     ask with options
 
-* The four searches run in parallel (a LangGraph superstep) and join at `optimize`.
-* Each search node only re-runs if the replanner marked it dirty, so a hotel-only fix
-  doesn't repeat transport searches.
-* `replan` is bounded by settings.max_replans; after that, or when the only remaining fixes
-  change what the traveller asked for, the graph asks a question with concrete options.
+* The five branches run in parallel and join at `optimize`; each runs only if marked dirty.
+* A change to an existing plan re-runs only what it affects and pins the rest (graph/changes.py).
+* `await_approval` pauses the run with `interrupt()`. The next message resumes it: approval,
+  a question, or a change. Phase 4 books only after this approval.
+* `replan` is bounded by settings.max_replans; afterwards the traveller gets options.
 """
 
 import datetime as dt
 import logging
 import operator
-import typing
 import uuid
 from typing import Annotated, Any, TypedDict
 
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
+from app.agents.advisor import render_advice
 from app.agents.conversation import PendingQuestion
 from app.agents.intake import IntakeStatus
 from app.agents.presenter import render_question
@@ -35,19 +39,24 @@ from app.agents.replanner import ACTION_LABEL, RecoveryAction, Relaxations
 from app.agents.stay import StayOutcome
 from app.agents.transport import TransportOutcome
 from app.domain.common import Coordinates
+from app.domain.guide import GuideTip
 from app.domain.plan import Issue, IssueCode, Severity, TripPlan
-from app.domain.trip import TripRequest
+from app.domain.trip import Preferences, TripRequest
 from app.domain.weather import DailyWeather, WeatherSource
+from app.graph.changes import SEARCHES, constraints_for, dirty_for, pins_for
+from app.graph.checkpoint import reachable_types
 from app.graph.context import PlannerContext
 from app.llm.base import Message
 from app.services.costs import attraction_fee
 from app.services.itinerary import ItineraryBuilder
 from app.services.optimizer import Infeasible, OptimizationResult, optimize
+from app.services.plan_diff import diff_plans
 from app.services.validator import validate
 
 log = logging.getLogger(__name__)
 
-ALL_DIRTY = ["outbound", "return", "stay", "weather"]
+APPROVAL_PROMPT = ("Reply **approve** to save this plan, ask me anything about the trip, "
+                   "or tell me what to change.")
 
 
 def _events(old: list[str] | None, new: list[str] | None) -> list[str]:
@@ -61,27 +70,36 @@ class PlannerState(TypedDict, total=False):
     # conversation
     history: Annotated[list[Message], operator.add]
     user_input: str
+    user_id: str | None
     request: TripRequest
     travellers_confirmed: bool
     pending: PendingQuestion | None
-    reply: str
+    reply: str | None
     events: Annotated[list[str], _events]
+    profile_note: str | None
+    question_cities: list[str]
     # planning
     relax: Relaxations
     dirty: list[str]
+    pins: dict[str, str]
     focus: Coordinates | None
     outbound: TransportOutcome | None
     return_: TransportOutcome | None
     stays: StayOutcome | None
     weather: dict[str, DailyWeather]
     weather_notes: list[str]
+    tips: list[GuideTip]
     selection: OptimizationResult | None
     plan: TripPlan | None
-    plan_version: int
     replans: int
     adjustments: list[str]
     unscheduled: list[str]
     activity_cost: int | None   # actual entry fees of the last itinerary (better than the estimate)
+    # lifecycle
+    presented: TripPlan | None  # last plan shown to the traveller
+    trip_id: str | None
+    status: str                 # draft | approved
+    awaiting_approval: bool
     next_step: str
 
 
@@ -90,6 +108,9 @@ class TurnResult(BaseModel):
     reply: str
     plan: TripPlan | None = None
     pending: PendingQuestion | None = None
+    trip_id: str | None = None
+    status: str = "draft"
+    awaiting_approval: bool = False
     events: list[str] = Field(default_factory=list)
 
 
@@ -98,39 +119,115 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
 
     # ------------------------------------------------------------ conversation
 
+    async def load_profile(state: PlannerState, config: RunnableConfig) -> dict:
+        """Long-term memory: a returning traveller's usual preferences seed a new trip."""
+        user_id = config["configurable"].get("user_id")
+        if state.get("request") is not None or not user_id:
+            return {"user_id": user_id}
+        profile = await ctx.profiles.get(user_id)
+        if profile is None or profile.is_empty:
+            return {"user_id": user_id}
+        prefs = Preferences(**{k: v for k, v in {
+            "diet": profile.diet, "style": profile.style, "pace": profile.pace,
+            "avoid_modes": profile.avoid_modes}.items() if v})
+        request = TripRequest(origin_city_id=profile.home_city_id, preferences=prefs)
+        bits = []
+        if profile.home_city_id:
+            bits.append(f"starting from {places.city(profile.home_city_id).name}")
+        if profile.diet:
+            bits.append(profile.diet.value)
+        if profile.style:
+            bits.append(f"{profile.style.value} style")
+        if profile.avoid_modes:
+            bits.append("no " + "/".join(m.value for m in profile.avoid_modes))
+        note = ("Using your saved preferences: " + ", ".join(bits) + ". Tell me if anything is different."
+                if bits else None)
+        return {"user_id": user_id, "request": request, "profile_note": note,
+                "events": ["memory: loaded saved preferences"]}
+
     async def intake(state: PlannerState) -> dict:
         text = state["user_input"]
+        plan = state.get("presented")
         res = await ctx.intake.handle(
             user_text=text, history=state.get("history", []),
             request=state.get("request") or TripRequest(),
             travellers_confirmed=state.get("travellers_confirmed", False),
-            pending=state.get("pending"), today=ctx.clock.today())
+            pending=state.get("pending"), today=ctx.clock.today(), has_plan=plan is not None)
+        changes = res.changed_fields + [a.value for a in res.adjustments]
         update: dict = {"request": res.request, "travellers_confirmed": res.travellers_confirmed,
                         "history": [("user", text)],
                         "events": [f"intake: {res.status.value}"
-                                   + (f" (changed {', '.join(res.changed_fields)})"
-                                      if res.changed_fields else "")]}
-        if res.status is IntakeStatus.READY:
-            if res.changed_fields or state.get("plan") is None:
-                update.update(pending=None, relax=Relaxations(), dirty=list(ALL_DIRTY), replans=0,
-                              adjustments=[], plan=None, activity_cost=None, next_step="prepare")
-                return update
-            update.update(reply="Your plan is above. Tell me anything you'd like to change: "
-                                "dates, budget, hotel area, pace or interests.")
-        else:
-            update.update(pending=res.pending, reply=res.reply or "")
-        update["next_step"] = "respond"
-        return update
+                                   + (f" (changed {', '.join(changes)})" if changes else "")]}
+
+        if res.status is IntakeStatus.QUESTION:
+            return {**update, "next_step": "advise", "question_cities": res.question_city_ids}
+        if res.status is IntakeStatus.APPROVE:
+            return {**update, "next_step": "finalize"}
+        if res.status is not IntakeStatus.READY:
+            return {**update, "pending": res.pending, "reply": res.reply or "", "next_step": "respond"}
+
+        if not changes and state.get("plan") is not None:
+            reply = ("Your plan is above. " + APPROVAL_PROMPT if state.get("awaiting_approval") else
+                     "Tell me what you'd like to change: dates, budget, hotel, transport or pace.")
+            return {**update, "next_step": "respond", "reply": reply}
+
+        base = {"pending": None, "replans": 0, "adjustments": [], "activity_cost": None,
+                "awaiting_approval": False, "next_step": "prepare"}
+        current = state.get("plan")
+        if current is None or current.outbound is None or "destination_city_id" in res.changed_fields:
+            return {**update, **base, "relax": Relaxations(), "dirty": list(SEARCHES), "pins": {}}
+        # Partial re-plan against the plan on the table (presented or just proposed).
+        dirty = dirty_for(res.changed_fields, res.adjustments)
+        relax = constraints_for(res.adjustments, current)
+        pins = pins_for(current, dirty, res.changed_fields)
+        return {**update, **base, "relax": relax, "dirty": sorted(dirty), "pins": pins}
+
+    async def advise(state: PlannerState) -> dict:
+        cities = state.get("question_cities") or (
+            [state["request"].destination_city_id] if state.get("request") and
+            state["request"].destination_city_id else [])
+        advice = await ctx.advisor.answer(state["user_input"], cities, state.get("history", []))
+        return {"reply": render_advice(advice),
+                "events": [f"advisor: {len(advice.sources)} sources"
+                           + ("" if advice.grounded else " (not in guides)")]}
 
     async def respond(state: PlannerState) -> dict:
-        return {"history": [("assistant", state.get("reply", ""))]}
+        return {"history": [("assistant", state.get("reply") or "")]}
+
+    def after_respond(state: PlannerState) -> str:
+        return "await_approval" if state.get("awaiting_approval") and not state.get("pending") else END
+
+    async def finalize(state: PlannerState, config: RunnableConfig) -> dict:
+        plan = state.get("presented")
+        if plan is None or not plan.is_valid:
+            reply = "There's no complete plan to approve yet. Tell me about your trip first."
+            return {"reply": reply, "next_step": "respond"}
+        thread_id = config["configurable"]["thread_id"]
+        trip = await ctx.trips.approve(thread_id, plan.version)
+        learned = ""
+        if state.get("user_id"):
+            await ctx.profiles.learn_from(state["user_id"], plan.request)
+            learned = " I'll remember your preferences for next time."
+        reply = (f"✅ Approved. Your trip **{trip.id}** (plan v{plan.version}, ₹{plan.costs.total:,}) "
+                 f"is saved.{learned} Booking comes next; prices can change until then.")
+        return {"reply": reply, "status": "approved", "awaiting_approval": False,
+                "history": [("assistant", reply)], "events": [f"approved {trip.id} v{plan.version}"]}
+
+    async def await_approval(state: PlannerState) -> Command:
+        """Pause until the traveller answers. The answer re-enters through intake."""
+        plan = state["presented"]
+        answer = interrupt({"type": "approval", "trip_id": state.get("trip_id"),
+                            "version": plan.version, "total": plan.costs.total})
+        return Command(goto="intake", update={"user_input": answer, "reply": None, "events": None})
 
     # ---------------------------------------------------------------- searches
 
     def prepare(state: PlannerState) -> dict:
         r = state["request"]
         focus = ctx.attractions.focus_point(r.destination_city_id)
-        return {"focus": focus, "events": [f"searching: {', '.join(state.get('dirty', [])) or 'none'}"]}
+        pins = state.get("pins") or {}
+        return {"focus": focus, "events": [f"searching: {', '.join(state.get('dirty', [])) or 'none'}"
+                                           + (f" (keeping {', '.join(pins)})" if pins else "")]}
 
     async def outbound(state: PlannerState) -> dict:
         if "outbound" not in state.get("dirty", []):
@@ -163,6 +260,17 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         return {"weather": {d.date.isoformat(): d for d in res.items}, "weather_notes": res.notes,
                 "events": [f"weather: {len(res.items)} days"]}
 
+    async def guide(state: PlannerState) -> dict:
+        if "guide" not in state.get("dirty", []) or not ctx.tips:
+            return {}
+        r = state["request"]
+        try:
+            tips = await ctx.advisor.tips(r, places.city(r.destination_city_id).name)
+        except Exception as e:  # advice is optional: never fail a plan over it
+            log.warning("tips failed: %s", e)
+            tips = []
+        return {"tips": tips, "events": [f"guide: {len(tips)} tips"]}
+
     # --------------------------------------------------------------- decisions
 
     def optimize_node(state: PlannerState) -> dict:
@@ -173,15 +281,15 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                                                               r.end_date or r.start_date)
                   if a.must_see]
         estimate = sum(attraction_fee(a.fee, r.travellers) for a in sights[: nights * 2])
-        if state.get("activity_cost") is not None and not state["relax"].fewer_paid:
-            estimate = state["activity_cost"]
-        elif state.get("activity_cost") is not None:
-            estimate = min(estimate, state["activity_cost"])
         relax = state["relax"]
-        sel = optimize(request=r, city=city,
-                       outbound=(state.get("outbound") or TransportOutcome()).journeys,
-                       returns=(state.get("return_") or TransportOutcome()).journeys,
-                       stays=(state.get("stays") or StayOutcome()).candidates,
+        if state.get("activity_cost") is not None:
+            estimate = (min(estimate, state["activity_cost"]) if relax.fewer_paid
+                        else state["activity_cost"])
+        pins = state.get("pins") or {}
+        outs = _pinned((state.get("outbound") or TransportOutcome()).journeys, pins.get("outbound"), "id")
+        rets = _pinned((state.get("return_") or TransportOutcome()).journeys, pins.get("return"), "id")
+        stays = _pinned((state.get("stays") or StayOutcome()).candidates, pins.get("stay"), "offer_id")
+        sel = optimize(request=r, city=city, outbound=outs, returns=rets, stays=stays,
                        activity_estimate=estimate, prefer_cheapest=relax.cheapest)
         msg = (f"optimize: infeasible ({sel.infeasible.value})" if sel.infeasible else
                f"optimize: ₹{sel.best.costs.total:,}" + ("" if sel.within_budget else " (over budget)"))
@@ -191,17 +299,19 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         r = state["request"]
         city = places.city(r.destination_city_id)
         sel = state["selection"]
-        version = state.get("plan_version", 0) + 1
-        adjustments = state.get("adjustments", [])
-        base = dict(version=version, request=r, recovery_actions=adjustments,
-                    assumptions=_assumptions(state, ctx), notes=_search_notes(state))
+        presented = state.get("presented")
+        version = (presented.version if presented else 0) + 1
+        assumptions = _assumptions(state)
+        if state.get("profile_note") and presented is None:
+            assumptions.insert(0, state["profile_note"])
+        base = dict(version=version, request=r, recovery_actions=state.get("adjustments", []),
+                    assumptions=assumptions, notes=_search_notes(state), tips=state.get("tips") or [])
         if sel.best is None:
             best_out = _cheapest((state.get("outbound") or TransportOutcome()).journeys)
             plan = TripPlan(**base, outbound=best_out if sel.infeasible is not Infeasible.NO_OUTBOUND
                             else None,
                             stay=_first((state.get("stays") or StayOutcome()).candidates))
-            return {"plan": plan, "plan_version": version, "unscheduled": [],
-                    "events": ["itinerary: skipped (nothing to schedule)"]}
+            return {"plan": plan, "unscheduled": [], "events": ["itinerary: skipped (nothing to schedule)"]}
 
         b = sel.best
         weather_by_date = {dt.date.fromisoformat(k): v for k, v in (state.get("weather") or {}).items()}
@@ -213,7 +323,7 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         plan = TripPlan(**base, outbound=b.outbound, return_journey=b.return_journey, stay=b.stay,
                         days=built.days, costs=costs)
         n_acts = sum(len(d.activities) for d in built.days)
-        return {"plan": plan, "plan_version": version, "unscheduled": built.unscheduled_must_see,
+        return {"plan": plan, "unscheduled": built.unscheduled_must_see,
                 "activity_cost": built.activity_cost,
                 "events": [f"itinerary: {len(built.days)} days, {n_acts} items"]}
 
@@ -249,47 +359,66 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             return {"pending": out.question, "reply": render_question(out.question),
                     "next_step": "respond", "events": ["replan: asking the traveller"]}
         note = out.reason if out.reason != ACTION_LABEL[out.action] else f"I {ACTION_LABEL[out.action]}."
-        return {"relax": out.relax, "dirty": sorted(out.dirty), "replans": attempts + 1,
+        return {"relax": out.relax, "dirty": sorted(out.dirty), "replans": attempts + 1, "pins": {},
                 "adjustments": [*state.get("adjustments", []), note], "next_step": "prepare",
                 "events": [f"replan #{attempts + 1}: {out.action.value}"]}
 
     def route(state: PlannerState) -> str:
         return state["next_step"]
 
-    async def present(state: PlannerState) -> dict:
+    async def present(state: PlannerState, config: RunnableConfig) -> dict:
         plan = state["plan"]
-        reply = await ctx.presenter.present(plan, use_llm=ctx.narrate)
-        return {"reply": reply, "pending": None, "history": [("assistant", _history_note(plan))]}
+        previous = state.get("presented")
+        changes = diff_plans(previous, plan) if previous and previous.is_valid else []
+        trip_id = await ctx.trips.save_plan(config["configurable"]["thread_id"], state.get("user_id"), plan)
+        reply = await ctx.presenter.present(plan, use_llm=ctx.narrate, changes=changes,
+                                            previous_version=previous.version if previous else None)
+        if plan.is_valid:
+            reply += f"\n\n{APPROVAL_PROMPT}"
+        return {"reply": reply, "pending": None, "presented": plan, "trip_id": trip_id,
+                "status": "draft", "awaiting_approval": plan.is_valid,
+                "history": [("assistant", _history_note(plan))],
+                "events": [f"saved {trip_id} v{plan.version}"]}
+
+    def after_present(state: PlannerState) -> str:
+        return "await_approval" if state.get("awaiting_approval") else END
 
     g = StateGraph(PlannerState)
-    g.add_node("intake", intake)
-    g.add_node("respond", respond)
-    g.add_node("prepare", prepare)
-    g.add_node("outbound", outbound)
-    g.add_node("return", return_)
-    g.add_node("stay", stay)
-    g.add_node("weather", weather)
-    g.add_node("optimize", optimize_node)
-    g.add_node("itinerary", itinerary)
-    g.add_node("validate", validate_node)
-    g.add_node("replan", replan)
-    g.add_node("present", present)
+    for name, fn in [("load_profile", load_profile), ("intake", intake), ("advise", advise),
+                     ("respond", respond), ("finalize", finalize), ("prepare", prepare),
+                     ("outbound", outbound), ("return", return_), ("stay", stay),
+                     ("weather", weather), ("guide", guide), ("optimize", optimize_node),
+                     ("itinerary", itinerary), ("validate", validate_node), ("replan", replan),
+                     ("present", present)]:
+        g.add_node(name, fn)
+    g.add_node("await_approval", await_approval, destinations=("intake",))
 
-    g.add_edge(START, "intake")
-    g.add_conditional_edges("intake", route, ["prepare", "respond"])
-    g.add_edge("respond", END)
-    for branch in ("outbound", "return", "stay", "weather"):
+    g.add_edge(START, "load_profile")
+    g.add_edge("load_profile", "intake")
+    g.add_conditional_edges("intake", route, ["prepare", "respond", "advise", "finalize"])
+    g.add_edge("advise", "respond")
+    g.add_conditional_edges("respond", after_respond, ["await_approval", END])
+    g.add_conditional_edges("finalize", lambda s: "respond" if s.get("next_step") == "respond" else END,
+                            ["respond", END])
+    for branch in ("outbound", "return", "stay", "weather", "guide"):
         g.add_edge("prepare", branch)
-    g.add_edge(["outbound", "return", "stay", "weather"], "optimize")
+    g.add_edge(["outbound", "return", "stay", "weather", "guide"], "optimize")
     g.add_edge("optimize", "itinerary")
     g.add_edge("itinerary", "validate")
     g.add_conditional_edges("validate", after_validate, ["present", "replan"])
     g.add_conditional_edges("replan", route, ["prepare", "respond", "present"])
-    g.add_edge("present", END)
+    g.add_conditional_edges("present", after_present, ["await_approval", END])
     return g.compile(checkpointer=checkpointer)
 
 
 # ------------------------------------------------------------------ helpers
+
+def _pinned(items: list, pin: str | None, attr: str) -> list:
+    if not pin:
+        return items
+    kept = [x for x in items if getattr(x, attr) == pin]
+    return kept or items  # pinned option no longer offered: choose freely
+
 
 def _cheapest(journeys):
     return min(journeys, key=lambda j: j.total_cost) if journeys else None
@@ -299,7 +428,7 @@ def _first(items):
     return items[0] if items else None
 
 
-def _assumptions(state: PlannerState, ctx: PlannerContext) -> list[str]:
+def _assumptions(state: PlannerState) -> list[str]:
     r = state["request"]
     out = ["Food and local transport are estimated from the city's cost level and your travel style.",
            "Prices are live quotes at planning time and can change until booked."]
@@ -348,47 +477,34 @@ def _history_note(plan: TripPlan) -> str:
 
 
 STATE_TYPES = [TripRequest, PendingQuestion, Relaxations, TransportOutcome, StayOutcome, TripPlan,
-               OptimizationResult, DailyWeather, Coordinates]
+               OptimizationResult, DailyWeather, Coordinates, GuideTip]
 
 
-def _reachable_types(roots: list[type]) -> set[tuple[str, str]]:
-    """Our own model/enum classes reachable from the state types, for the deserialisation allowlist."""
-    seen: set[type] = set()
-
-    def walk(tp: Any) -> None:
-        for arg in typing.get_args(tp):
-            walk(arg)
-        if not isinstance(tp, type) or tp in seen or not tp.__module__.startswith("app."):
-            return
-        seen.add(tp)
-        if issubclass(tp, BaseModel):
-            for f in tp.model_fields.values():
-                walk(f.annotation)
-
-    for r in roots:
-        walk(r)
-    return {(t.__module__, t.__name__) for t in seen}
-
-
-def make_checkpointer() -> InMemorySaver:
-    """In-memory for phase 2 (Postgres in phase 3). The serializer only revives our own state
-    types (an explicit allowlist), never arbitrary classes named in a checkpoint."""
-    allowed = sorted(_reachable_types(STATE_TYPES))
-    return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=allowed))
+def _reachable_types(roots: list[type]) -> set[tuple[str, str]]:  # kept for tests/back-compat
+    return reachable_types(roots)
 
 
 class TripPlanner:
     """Facade used by the CLI (and later the API): one call per user message."""
 
-    def __init__(self, ctx: PlannerContext, checkpointer: Any | None = None) -> None:
+    def __init__(self, ctx: PlannerContext, checkpointer: Any) -> None:
         self.ctx = ctx
-        self.graph = build_graph(ctx, checkpointer or make_checkpointer())
+        self.graph = build_graph(ctx, checkpointer)
 
-    async def chat(self, text: str, thread_id: str | None = None) -> TurnResult:
+    async def chat(self, text: str, thread_id: str | None = None,
+                   user_id: str | None = None) -> TurnResult:
         thread_id = thread_id or uuid.uuid4().hex
-        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 60}
-        state = await self.graph.ainvoke(
-            {"user_input": text, "events": None, "reply": None}, config)
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id, "user_id": user_id},
+                                  "recursion_limit": 80}
+        snapshot = await self.graph.aget_state(config)
+        if snapshot.interrupts:  # paused at the approval step: this message is the answer
+            await self.graph.ainvoke(Command(resume=text), config)
+        else:
+            await self.graph.ainvoke({"user_input": text, "events": None, "reply": None}, config)
+        state = (await self.graph.aget_state(config)).values
         return TurnResult(thread_id=thread_id, reply=state.get("reply") or "",
-                          plan=state.get("plan"), pending=state.get("pending"),
+                          plan=state.get("presented") or state.get("plan"),
+                          pending=state.get("pending"), trip_id=state.get("trip_id"),
+                          status=state.get("status", "draft"),
+                          awaiting_approval=bool(state.get("awaiting_approval")),
                           events=state.get("events") or [])
