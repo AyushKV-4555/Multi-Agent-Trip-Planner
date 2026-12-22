@@ -154,5 +154,5 @@ class Advisor:
 def render_advice(a: Advice) -> str:
     if not a.sources:
         return a.text
-    refs = "\n".join(f"[{s.n}] [{s.label}]({s.url})" for s in a.sources)
-    return f"{a.text}\n\n<sub>Sources:\n{refs}\n{ATTRIBUTION}</sub>"
+    refs = " · ".join(f"[{s.n}] [{s.label}]({s.url})" for s in a.sources)
+    return f"{a.text}\n\n*Sources: {refs}. {ATTRIBUTION}*"

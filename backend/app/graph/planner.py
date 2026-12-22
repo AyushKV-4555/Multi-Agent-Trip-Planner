@@ -65,7 +65,10 @@ from app.domain.weather import DailyWeather, WeatherSource
 from app.graph.changes import SEARCHES, constraints_for, dirty_for, pins_for
 from app.graph.checkpoint import reachable_types
 from app.graph.context import PlannerContext
+from app.guardrails.text import INJECTION_REPLY, screen_input, scrub_output
 from app.llm.base import Message
+from app.llm.usage import track
+from app.observability import langchain_callbacks, trace_metadata
 from app.services.costs import attraction_fee
 from app.services.itinerary import ItineraryBuilder
 from app.services.optimizer import Infeasible, OptimizationResult, optimize
@@ -164,6 +167,8 @@ class TurnResult(BaseModel):
     awaiting_approval: bool = False
     bookings: list[BookingItem] = Field(default_factory=list)
     events: list[str] = Field(default_factory=list)
+    usage: dict = Field(default_factory=dict, description="LLM calls, tokens and time this turn")
+    notices: list[str] = Field(default_factory=list, description="Guardrail notes for the user")
 
 
 def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
@@ -726,6 +731,7 @@ class TripPlanner:
     def __init__(self, ctx: PlannerContext, checkpointer: Any) -> None:
         self.ctx = ctx
         self.graph = build_graph(ctx, checkpointer)
+        self._callbacks = langchain_callbacks(ctx.settings)
 
     async def chat(self, text: str, thread_id: str | None = None,
                    user_id: str | None = None) -> TurnResult:
@@ -740,15 +746,34 @@ class TripPlanner:
         """Yields a Progress per graph step as it finishes, then the TurnResult."""
         thread_id = thread_id or uuid.uuid4().hex
         config = self._config(thread_id, user_id)
+        # Guardrails run before the graph: LangGraph checkpoints a turn's input before the first
+        # node, so redacting inside the graph would be too late to keep PII out of storage.
+        screened = screen_input(text)
+        notices = [screened.notice] if screened.notice else []
+        if screened.injection:  # refused without a model call; the conversation is untouched
+            log.info("guardrail: prompt injection refused (thread %s)", thread_id)
+            snapshot = await self.graph.aget_state(config)
+            result = (await self._result(thread_id, config) if snapshot.values
+                      else TurnResult(thread_id=thread_id, reply=""))
+            yield result.model_copy(update={
+                "reply": INJECTION_REPLY, "brief": INJECTION_REPLY, "changes": [],
+                "notices": notices, "events": ["guardrail: prompt injection refused"],
+                "usage": {"calls": 0, "live_calls": 0, "tokens": 0, "llm_ms": 0, "failed": 0}})
+            return
+        text = screened.text
         snapshot = await self.graph.aget_state(config)
         if snapshot.interrupts:  # paused at the approval step: this message is the answer
             payload: Any = Command(resume=text)
         else:
             payload = {"user_input": text, "events": None, "reply": None, "brief": None,
                        "changes": [], "event": None}
-        async for p in self._stream(payload, config):
-            yield p
-        yield await self._result(thread_id, config)
+        with track() as usage:
+            async for p in self._stream(payload, config):
+                yield p
+            result = await self._result(thread_id, config)
+        result.usage = usage.summary()
+        result.notices = notices
+        yield result
 
     async def notify(self, thread_id: str, event: Disruption) -> TurnResult:
         """A supplier pushed a change (delay, cancellation, overbooking) for this thread's trip."""
@@ -756,10 +781,13 @@ class TripPlanner:
         snapshot = await self.graph.aget_state(config)
         if snapshot.interrupts:  # a plan is waiting for approval: nothing is booked yet
             return TurnResult(thread_id=thread_id, reply="There's no booked trip on this conversation.")
-        async for _ in self._stream({"event": event, "events": None, "reply": None, "brief": None,
-                                     "changes": []}, config):
-            pass
-        return await self._result(thread_id, config)
+        with track() as usage:
+            async for _ in self._stream({"event": event, "events": None, "reply": None,
+                                         "brief": None, "changes": []}, config):
+                pass
+            result = await self._result(thread_id, config)
+        result.usage = usage.summary()
+        return result
 
     async def state(self, thread_id: str) -> TurnResult | None:
         """Where a conversation stands (e.g. a page reload). None if the thread is unknown."""
@@ -769,9 +797,13 @@ class TripPlanner:
             return None
         return await self._result(thread_id, config)
 
-    @staticmethod
-    def _config(thread_id: str, user_id: str | None) -> RunnableConfig:
-        return {"configurable": {"thread_id": thread_id, "user_id": user_id}, "recursion_limit": 80}
+    def _config(self, thread_id: str, user_id: str | None) -> RunnableConfig:
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id, "user_id": user_id},
+                                  "recursion_limit": 80}
+        if self._callbacks:  # tracing (optional): one trace per graph run, grouped by thread
+            config |= {"callbacks": self._callbacks, "metadata": trace_metadata(thread_id, user_id),
+                       "run_name": "trip-planner turn"}
+        return config
 
     async def _stream(self, payload: Any, config: RunnableConfig) -> AsyncIterator["Progress"]:
         async for update in self.graph.astream(payload, config, stream_mode="updates"):
@@ -783,8 +815,9 @@ class TripPlanner:
 
     async def _result(self, thread_id: str, config: RunnableConfig) -> TurnResult:
         state = (await self.graph.aget_state(config)).values
-        return TurnResult(thread_id=thread_id, reply=state.get("reply") or "",
-                          brief=state.get("brief"), changes=state.get("changes") or [],
+        brief = state.get("brief")
+        return TurnResult(thread_id=thread_id, reply=scrub_output(state.get("reply") or ""),
+                          brief=scrub_output(brief) if brief else None, changes=state.get("changes") or [],
                           plan=state.get("presented") or state.get("plan"),
                           pending=state.get("pending"), trip_id=state.get("trip_id"),
                           status=state.get("status", "draft"),

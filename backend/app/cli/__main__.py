@@ -1,6 +1,6 @@
 """Developer CLI.
 
-    python -m app.cli seed                      # (re)generate and load the dataset
+    python -m app.cli seed [--if-empty]         # (re)generate and load the dataset
     python -m app.cli fetch-climate             # refresh climate normals (network, slow)
     python -m app.cli resolve "banglore"
     python -m app.cli gateways manali
@@ -55,7 +55,16 @@ async def _run(args: argparse.Namespace) -> int:
     engine = make_engine()
     try:
         if args.cmd == "seed":
+            from sqlalchemy import text
+
             from app.data.seed import seed_database
+            if args.if_empty:  # container start-up: keep existing data (and its bookings)
+                async with engine.connect() as conn:
+                    fp = (await conn.execute(text(
+                        "select value from dataset_meta where key = 'fingerprint'"))).scalar()
+                if fp:
+                    print(f"Dataset already loaded (fingerprint={fp}); skipping seed")
+                    return 0
             data = await seed_database(engine, args.seed or settings.data_seed)
             print(f"Seeded dataset (seed={data.seed}, fingerprint={data.fingerprint()})")
             for k, v in data.counts().items():
@@ -277,6 +286,7 @@ def main() -> int:
 
     s = sub.add_parser("seed")
     s.add_argument("--seed", type=int)
+    s.add_argument("--if-empty", action="store_true", help="only if no dataset is loaded yet")
     sub.add_parser("fetch-climate")
     sub.add_parser("resolve").add_argument("text")
     sub.add_parser("gateways").add_argument("city")

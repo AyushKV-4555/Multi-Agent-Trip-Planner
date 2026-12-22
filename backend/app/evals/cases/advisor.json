@@ -1,0 +1,11 @@
+[
+  {"id": "leh-permits", "question": "Do I need a permit to visit Nubra Valley or Pangong from Leh?", "cities": ["leh"], "answerable": true, "sections": ["Ladakh › Get in", "Ladakh › Get around", "Leh › Get in", "Leh › Get around"], "any_of": ["permit", "ILP", "Inner Line"]},
+  {"id": "leh-altitude", "question": "How should I deal with altitude sickness when I land in Leh?", "cities": ["leh"], "answerable": true, "sections": ["Stay healthy"], "any_of": ["acclimati", "rest", "altitude"]},
+  {"id": "gangtok-permit", "question": "Do Indian citizens need a permit for Tsomgo lake near Gangtok?", "cities": ["gangtok"], "answerable": true, "sections": ["Sikkim › Get in", "Gangtok › See", "Gangtok › Get in", "Sikkim › See"], "any_of": ["permit"]},
+  {"id": "goa-get-around", "question": "What's the best way to get around in Goa?", "cities": ["goa"], "answerable": true, "sections": ["Goa › Get around"], "any_of": ["scooter", "bike", "taxi", "bus", "motorcycle"]},
+  {"id": "jaipur-food", "question": "What local food should I try in Jaipur?", "cities": ["jaipur"], "answerable": true, "sections": ["Jaipur › Eat"], "any_of": ["dal", "baati", "kachori", "ghewar", "laal maas", "thali"]},
+  {"id": "varanasi-ghats", "question": "When is the Ganga aarti held at the ghats in Varanasi?", "cities": ["varanasi"], "answerable": true, "sections": ["Varanasi › See", "Varanasi › Do"], "any_of": ["aarti", "evening", "Dashashwamedh", "sunset"]},
+  {"id": "goa-wifi-password", "question": "What is the wifi password at the Calangute beach shacks?", "cities": ["goa"], "answerable": false},
+  {"id": "manali-dentist", "question": "Which dentist in Manali accepts my Star Health insurance card?", "cities": ["manali"], "answerable": false},
+  {"id": "jaipur-stock", "question": "What will the Sensex close at next Friday?", "cities": ["jaipur"], "answerable": false}
+]

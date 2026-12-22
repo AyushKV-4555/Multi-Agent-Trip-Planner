@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
+from app.api.ratelimit import RateLimiter
 from app.api.views import TurnView, turn_view
 from app.config import Settings, get_settings
 from app.domain.booking import Disruption
@@ -45,6 +46,7 @@ class Runtime:
     settings: Settings
     sessions: object
     locks: dict[str, asyncio.Lock] = field(default_factory=dict)
+    limiter: RateLimiter | None = None
     tasks: set[asyncio.Task] = field(default_factory=set)
 
     def lock(self, thread_id: str) -> asyncio.Lock:
@@ -138,6 +140,8 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
     async def lifespan(app: FastAPI):
         async with AsyncExitStack() as stack:
             app.state.rt = await runtime_factory(stack)
+            if app.state.rt.limiter is None:
+                app.state.rt.limiter = RateLimiter(app.state.rt.settings.rate_limit_per_minute)
             yield
             for t in list(app.state.rt.tasks):  # let running turns finish (bounded)
                 with contextlib.suppress(Exception):
@@ -150,6 +154,12 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
 
     def rt(request: Request) -> Runtime:
         return request.app.state.rt
+
+    def limit(r: Runtime, request: Request) -> None:
+        wait = r.limiter.check(request.client.host if request.client else "unknown")
+        if wait is not None:
+            raise HTTPException(429, "Too many messages; please slow down.",
+                                headers={"Retry-After": str(max(1, int(wait + 0.5)))})
 
     def demo_only(r: Runtime) -> None:
         if not r.settings.demo_mode:
@@ -171,6 +181,7 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
     async def chat(body: ChatRequest, request: Request) -> StreamingResponse:
         import uuid
         r = rt(request)
+        limit(r, request)
         thread_id = body.thread_id or uuid.uuid4().hex
         lock = r.lock(thread_id)
         if lock.locked():
@@ -224,6 +235,7 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
     async def disrupt(thread_id: str, event: Disruption, request: Request) -> TurnView:
         r = rt(request)
         demo_only(r)
+        limit(r, request)
         _check_id(thread_id)
         lock = r.lock(thread_id)
         if lock.locked():

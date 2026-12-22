@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, disrupt, getHealth, getThread, sendMessage, type Progress, type Turn } from "./api";
+import { ApiError, disrupt, getHealth, getThread, sendMessage, type Progress, type Turn, type Usage } from "./api";
 import { Bookings } from "./components/Bookings";
 import { Budget } from "./components/Budget";
 import { Chat, type Message } from "./components/Chat";
@@ -107,7 +107,13 @@ export default function App() {
         onProgress: (p) => { steps.push(p); setLive([...steps]); },
       });
       setTurn(t);
-      setMessages((m) => [...m, { role: "assistant", text: forChat(t), steps }]);
+      const usage = t.usage?.calls !== undefined ? (t.usage as Usage) : undefined;
+      setMessages((m) => [
+        ...m,
+        // Guardrail notes (e.g. "I removed a card number") come before the reply they shaped.
+        ...(t.notices ?? []).map((n) => ({ role: "system" as const, text: `🔒 ${n}` })),
+        { role: "assistant", text: forChat(t), steps, usage },
+      ]);
       if (t.changes.length) setTab("itinerary");
       if (t.status === "booked" && turn?.status !== "booked") setTab("bookings");
     } catch (e) {

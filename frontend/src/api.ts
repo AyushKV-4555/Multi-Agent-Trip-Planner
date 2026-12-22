@@ -144,7 +144,12 @@ export interface Turn {
   bookings: Booking[];
   events: string[];
   map: MapData | null;
+  usage: Partial<Usage>;  // empty for turns restored from history
+  notices: string[];
 }
+
+/** Language-model work behind one turn (live_calls = calls that reached the model). */
+export interface Usage { calls: number; live_calls: number; tokens: number; llm_ms: number; failed: number }
 
 export interface Progress { node: string; label: string; events: string[] }
 

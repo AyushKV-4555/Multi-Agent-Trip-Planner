@@ -16,6 +16,7 @@ class Settings(BaseSettings):
         env_file=(REPO_ROOT / ".env", REPO_ROOT / "backend" / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
+        env_ignore_empty=True,  # "APP_TODAY=" or an unset compose variable means "not set"
         extra="ignore",
     )
 
@@ -62,7 +63,16 @@ class Settings(BaseSettings):
     api_port: int = 8000
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     demo_mode: bool = True
+    rate_limit_per_minute: int = 20   # chat messages + simulated events per client; 0 = off
     app_today: dt.date | None = None  # pin "today" for demos and reproducible runs
+
+    # Observability (optional): Langfuse traces of every graph run and LLM call.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+
+    # Evals
+    eval_record_interval: float = 14.0  # seconds between live LLM calls when recording evals
 
     # Synthetic data
     data_seed: int = 42

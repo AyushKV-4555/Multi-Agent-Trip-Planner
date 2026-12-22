@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Pending, Progress } from "../api";
+import type { Pending, Progress, Usage } from "../api";
 
 export interface Message {
   role: "user" | "assistant" | "system";
   text: string;
   steps?: Progress[];
+  usage?: Usage;
+}
+
+function usageLine(u: Usage): string {
+  if (!u.calls) return "no language-model calls";
+  const secs = (u.llm_ms / 1000).toFixed(1);
+  return `${u.calls} model call${u.calls > 1 ? "s" : ""} · ${u.tokens.toLocaleString("en-IN")} tokens · ${secs}s`
+    + (u.failed ? ` · ${u.failed} retried` : "");
 }
 
 const EXAMPLES = [
@@ -144,6 +152,7 @@ function Bubble({ m }: { m: Message }) {
           <ol className="mt-1 space-y-0.5">
             {m.steps.map((s, i) => <li key={i}>{s.label}{s.events.length ? ` · ${s.events.join(" · ")}` : ""}</li>)}
           </ol>
+          {m.usage && <p className="mt-1">{usageLine(m.usage)}</p>}
         </details>
       )}
     </div>

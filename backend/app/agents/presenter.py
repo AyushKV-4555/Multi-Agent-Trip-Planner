@@ -121,15 +121,14 @@ def render_plan(plan: TripPlan, places: PlaceDirectory) -> str:
         lines += ["", "### Local tips"]
         lines += [f"- {t.text} [{i}]" for i, t in enumerate(plan.tips, 1)]
         refs = " · ".join(f"[{i}] [{t.source.label}]({t.source.url})" for i, t in enumerate(plan.tips, 1))
-        lines.append(f"<sub>{refs}. Travel guide text: Wikivoyage contributors, CC BY-SA 4.0.</sub>")
+        lines += ["", f"*{refs}. Travel guide text: Wikivoyage contributors, CC BY-SA 4.0.*"]
     if plan.notes:
-        lines += ["", "<sub>Search notes: " + " ".join(n.rstrip(".") + "." for n in plan.notes)
-                  + "</sub>"]
+        lines += ["", "*Search notes: " + " ".join(n.rstrip(".") + "." for n in plan.notes) + "*"]
     if plan.recovery_actions:
         lines += ["", "### What I adjusted"]
         lines += [f"- {a}" for a in plan.recovery_actions]
     if plan.assumptions:
-        lines += ["", "<sub>Assumptions: " + " ".join(plan.assumptions) + "</sub>"]
+        lines += ["", "*Assumptions: " + " ".join(plan.assumptions) + "*"]
     return "\n".join(lines)
 
 
