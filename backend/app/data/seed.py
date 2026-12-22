@@ -22,6 +22,7 @@ TABLES: list[tuple[str, type[m.Base]]] = [
     ("buses", m.BusRouteRow),
     ("hotels", m.HotelRow),
     ("room_types", m.RoomTypeRow),
+    ("attractions", m.AttractionRow),
 ]
 
 

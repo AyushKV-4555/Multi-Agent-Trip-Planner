@@ -222,6 +222,29 @@ class RoomTypeRow(Base):
     hotel: Mapped[HotelRow] = relationship(back_populates="room_types")
 
 
+# --------------------------------------------------------------------- things to do
+
+
+class AttractionRow(Base):
+    __tablename__ = "attractions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    city_id: Mapped[str] = mapped_column(ForeignKey("cities.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    category: Mapped[str] = mapped_column(String(20))
+    indoor: Mapped[bool] = mapped_column(Boolean)
+    duration_minutes: Mapped[int] = mapped_column(SmallInteger)
+    opens: Mapped[dt.time] = mapped_column(Time)
+    closes: Mapped[dt.time] = mapped_column(Time)
+    closed_days: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
+    months: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), comment="Empty = all year")
+    fee: Mapped[int] = mapped_column(Integer)
+    must_see: Mapped[bool] = mapped_column(Boolean)
+    best_time: Mapped[str] = mapped_column(String(10))
+
+
 # --------------------------------------------------------------------- bookkeeping
 
 

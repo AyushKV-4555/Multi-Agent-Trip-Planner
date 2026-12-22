@@ -9,6 +9,8 @@
     python -m app.cli buses delhi manali 2027-01-15
     python -m app.cli hotels goa 2027-01-15 2027-01-18 [--tags beach] [--max 6000]
     python -m app.cli weather goa 2027-01-15 2027-01-18
+    python -m app.cli chat                      # talk to the planner (needs GROQ_API_KEY)
+    python -m app.cli plan "4 days in Goa from Lucknow from 15 Jan, 2 adults, 40k" -a "1"
 
 Add --today YYYY-MM-DD to pin "today" (prices and availability depend on it).
 """
@@ -66,6 +68,8 @@ async def _run(args: argparse.Namespace) -> int:
         clock: Clock = (FixedClock(dt.datetime.combine(args.today, dt.time(9, 0), tzinfo=IST))
                         if args.today else SystemClock())
         async with httpx.AsyncClient(timeout=settings.http_timeout_seconds) as http:
+            if args.cmd in ("chat", "plan"):
+                return await _converse(args, settings, make_sessionmaker(engine), clock, http)
             p = await build_providers(settings, make_sessionmaker(engine), clock, http)
             return await _query(args, p)
     finally:
@@ -155,6 +159,45 @@ async def _query(args: argparse.Namespace, p) -> int:
     return 2
 
 
+async def _converse(args, settings, sessions, clock, http) -> int:
+    from app.graph.context import build_context
+    from app.graph.planner import TripPlanner
+
+    ctx = await build_context(settings, sessions, clock, http, narrate=not args.no_summary)
+    planner = TripPlanner(ctx)
+    thread = None
+
+    async def turn(text: str) -> None:
+        nonlocal thread
+        print(f"\nyou> {text}")
+        result = await planner.chat(text, thread)
+        thread = result.thread_id
+        if args.trace:
+            for e in result.events:
+                print(f"  · {e}")
+        print(f"\nplanner>\n{result.reply}")
+
+    if args.cmd == "plan":
+        for text in [args.message, *args.answer]:
+            await turn(text)
+        return 0
+    print("Trip planner. Type your trip; 'quit' to exit.")
+    while True:
+        try:
+            text = (await asyncio.to_thread(input, "\nyou> ")).strip()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if text.lower() in ("quit", "exit", "q"):
+            return 0
+        if text:
+            result = await planner.chat(text, thread)
+            thread = result.thread_id
+            if args.trace:
+                for e in result.events:
+                    print(f"  · {e}")
+            print(f"\nplanner>\n{result.reply}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     parser.add_argument("--today", type=_date, help="Pin today's date (YYYY-MM-DD)")
@@ -189,6 +232,15 @@ def main() -> int:
     w.add_argument("city")
     w.add_argument("start", type=_date)
     w.add_argument("end", type=_date)
+
+    for name in ("chat", "plan"):
+        c = sub.add_parser(name)
+        if name == "plan":
+            c.add_argument("message")
+            c.add_argument("-a", "--answer", action="append", default=[],
+                           help="Follow-up message(s), sent in order")
+        c.add_argument("--trace", action="store_true", help="Show what each agent did")
+        c.add_argument("--no-summary", action="store_true", help="Skip the LLM summary")
 
     args = parser.parse_args()
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":

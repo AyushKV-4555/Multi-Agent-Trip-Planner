@@ -1,0 +1,372 @@
+"""Intake agent: turn free text into a validated TripRequest, or ask what's missing.
+
+Division of labour:
+  LLM  -> extracts only what the user said (TripDetailsExtraction), incl. relative dates.
+  Code -> resolves cities, repairs and validates dates, merges with what we already know,
+          decides what is missing, and words the question from templates (never invented).
+"""
+
+import datetime as dt
+import json
+import logging
+import re
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from app.agents.conversation import PendingKind, PendingQuestion
+from app.domain.common import TransportMode
+from app.domain.trip import DietaryPreference, Pace, TravelStyle, TripRequest
+from app.llm.base import LLM, LLMError, Message
+from app.services.places import PlaceDirectory
+
+log = logging.getLogger(__name__)
+
+MAX_TRIP_DAYS = 21
+MAX_DAYS_AHEAD = 365
+AREA_TAGS = ("beach", "nightlife", "quiet", "central", "near_station", "old_city", "heritage",
+             "lake", "riverside", "sea_view", "mountain_view", "upscale", "budget", "shopping",
+             "family", "backwaters", "houseboat", "resort", "scenic", "business", "north_goa",
+             "south_goa")
+
+
+class Intent(StrEnum):
+    PLAN_TRIP = "plan_trip"          # new trip or adding details to the one being planned
+    GREETING = "greeting"
+    OFF_TOPIC = "off_topic"          # not about domestic trip planning
+
+
+class TripDetailsExtraction(BaseModel):
+    """Only what the user's latest message states (or clearly implies). Unknown = null."""
+
+    model_config = ConfigDict(validate_default=True)
+
+    intent: Intent = Field(description="plan_trip for anything about the trip, including answers "
+                                       "to questions; greeting for hello/thanks only; off_topic otherwise")
+    origin: str | None = Field(None, description="Origin city exactly as the user wrote it")
+    destination: str | None = Field(None, description="Destination exactly as written")
+    start_date: dt.date | None = Field(None, description="ISO date the trip starts")
+    end_date: dt.date | None = Field(None, description="ISO date of the return journey")
+    duration_days: int | None = Field(None, ge=1, le=60, description="e.g. '4 days' -> 4")
+    nights: int | None = Field(None, ge=0, le=60, description="e.g. '3 nights' -> 3")
+    adults: int | None = Field(None, ge=0, le=9)
+    children: int | None = Field(None, ge=0, le=6)
+    seniors: int | None = Field(None, ge=0, le=6, description="Only if described as elderly/senior")
+    budget_total: int | None = Field(None, ge=0, description="INR for the whole group. 40k=40000, "
+                                                             "1.5 lakh=150000")
+    budget_per_person: int | None = Field(None, ge=0, description="INR if stated per person")
+    no_budget: bool | None = Field(None, description="True if the user says there is no budget limit")
+    style: TravelStyle | None = None
+    pace: Pace | None = None
+    diet: DietaryPreference | None = None
+    # Lists are nullable in the schema: models often send null for "not mentioned", and Groq's
+    # tool-call validation rejects null for a plain array. Normalised to [] below.
+    interests: list[str] | None = Field(None, description="e.g. history, beaches, food, nature, adventure")
+    preferred_modes: list[TransportMode] | None = None
+    avoid_modes: list[TransportMode] | None = Field(None, description="e.g. 'no flights' -> ['flight']")
+    hotel_area_tags: list[str] | None = Field(None, description=f"Subset of: {', '.join(AREA_TAGS)}")
+    min_hotel_stars: int | None = Field(None, ge=1, le=5)
+    one_way: bool | None = None
+    selected_option: int | None = Field(None, description="1-based option number if the user picked "
+                                                          "one of the options offered")
+
+    @field_validator("interests", "preferred_modes", "avoid_modes", "hotel_area_tags")
+    @classmethod
+    def _none_to_empty(cls, v):
+        return v or []
+
+
+class IntakeStatus(StrEnum):
+    READY = "ready"
+    CLARIFY = "clarify"
+    GREETING = "greeting"
+    OFF_TOPIC = "off_topic"
+
+
+class IntakeResult(BaseModel):
+    status: IntakeStatus
+    request: TripRequest
+    travellers_confirmed: bool
+    reply: str | None = None
+    pending: PendingQuestion | None = None
+    changed_fields: list[str] = Field(default_factory=list)
+
+
+SYSTEM_PROMPT = """You extract trip-planning details for a domestic India trip planner.
+Today is {today} ({weekday}). Resolve relative dates ("next Friday", "15th Jan", "this weekend")
+against today; a date without a year means its next occurrence.
+
+Already known about this trip (JSON): {known}
+{pending}
+Rules:
+- Extract ONLY what the latest user message states or clearly implies. Leave everything else null.
+- Keep city names as the user wrote them; do not correct or translate them.
+- "me and my wife" = 2 adults; "family of 4 with 2 kids" = 2 adults + 2 children; "solo" = 1 adult.
+- "4 days" -> duration_days=4. "3 nights" -> nights=3.
+- Money is INR: "40k" = 40000, "1.5 lakh" = 150000. Per-person amounts go in budget_per_person.
+- If the user answers an offered option ("option 2", "the cheaper one", "go with the 16th"),
+  set selected_option to its number.
+- intent=plan_trip for anything about the trip; greeting only for pure hello/thanks;
+  off_topic for anything unrelated to planning a trip within India."""
+
+
+def _known_summary(r: TripRequest, travellers_confirmed: bool) -> str:
+    data = r.model_dump(mode="json", exclude_defaults=True)
+    if not travellers_confirmed:
+        data.pop("travellers", None)
+    return json.dumps(data) if data else "{}"
+
+
+def _pending_text(p: PendingQuestion | None) -> str:
+    if p is None:
+        return ""
+    lines = [f"\nThe assistant just asked: {p.text!r}"]
+    for i, o in enumerate(p.options, 1):
+        lines.append(f"  Option {i}: {o.label}")
+    return "\n".join(lines) + "\n"
+
+
+_YEAR = re.compile(r"\b20\d{2}\b")
+
+
+def repair_year(date: dt.date | None, user_text: str, today: dt.date) -> dt.date | None:
+    """Models often get the year wrong (seen: Jan 2026 when 'today' is Dec 2026). If the user
+    didn't write a year and the date is in the past, roll it forward to the next occurrence."""
+    if date is None or date >= today or _YEAR.search(user_text):
+        return date
+    while date < today:
+        try:
+            date = date.replace(year=date.year + 1)
+        except ValueError:  # 29 Feb
+            date = date.replace(year=date.year + 1, day=28)
+    return date
+
+
+class IntakeAgent:
+    def __init__(self, llm: LLM, places: PlaceDirectory) -> None:
+        self._llm = llm
+        self._places = places
+
+    async def handle(self, *, user_text: str, history: list[Message], request: TripRequest,
+                     travellers_confirmed: bool, pending: PendingQuestion | None,
+                     today: dt.date) -> IntakeResult:
+        system = SYSTEM_PROMPT.format(
+            today=today.isoformat(), weekday=today.strftime("%A"),
+            known=_known_summary(request, travellers_confirmed), pending=_pending_text(pending))
+        try:
+            ex = await self._llm.structured(TripDetailsExtraction, system,
+                                            [*history[-6:], ("user", user_text)])
+        except LLMError as e:
+            log.warning("intake extraction failed: %s", e)
+            return IntakeResult(status=IntakeStatus.CLARIFY, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending,
+                                reply="Sorry, I couldn't process that. Could you rephrase your "
+                                      "trip details?")
+
+        if ex.intent is Intent.GREETING and not _has_details(ex):
+            return IntakeResult(status=IntakeStatus.GREETING, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending,
+                                reply=GREETING)
+        if ex.intent is Intent.OFF_TOPIC and not _has_details(ex):
+            return IntakeResult(status=IntakeStatus.OFF_TOPIC, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending,
+                                reply=OFF_TOPIC)
+
+        return self._merge_and_validate(ex, user_text, request, travellers_confirmed, pending, today)
+
+    # ------------------------------------------------------------------ merging
+
+    def _merge_and_validate(self, ex: TripDetailsExtraction, user_text: str, request: TripRequest,
+                            travellers_confirmed: bool, pending: PendingQuestion | None,
+                            today: dt.date) -> IntakeResult:
+        data = request.model_dump()
+        changed: list[str] = []
+        problems: list[str] = []
+
+        def set_field(path: str, value) -> None:
+            target = data
+            *parents, leaf = path.split(".")
+            for p in parents:
+                target = target[p]
+            if target.get(leaf) != value:
+                target[leaf] = value
+                changed.append(path)
+
+        # An option picked from a previous question applies its patch first.
+        if pending and pending.options and ex.selected_option:
+            idx = ex.selected_option - 1
+            if 0 <= idx < len(pending.options):
+                for k, v in pending.options[idx].patch.items():
+                    set_field(k, v)
+                # Normalise JSON-ish patch values (ISO date strings...) into real types.
+                data = TripRequest.model_validate(data).model_dump()
+
+        # Cities
+        for field, text in (("origin_city_id", ex.origin), ("destination_city_id", ex.destination)):
+            if not text:
+                continue
+            res = self._places.resolve_city(text)
+            if res.best and not res.ambiguous:
+                set_field(field, res.best.city.id)
+            elif res.best and res.ambiguous:
+                names = " or ".join(m.city.name for m in (res.best, *res.alternatives))
+                problems.append(f"Did you mean {names} for “{text}”?")
+            else:
+                problems.append(self._unknown_city_message(text))
+
+        # Dates: repair the year, derive end from duration, then sanity-check.
+        start = repair_year(ex.start_date, user_text, today)
+        end = repair_year(ex.end_date, user_text, today)
+        if start:
+            set_field("start_date", start)
+        base_start = start or data.get("start_date")
+        if end:
+            if base_start and end < base_start and not _YEAR.search(user_text):
+                end = end.replace(year=end.year + 1)
+            set_field("end_date", end)
+        elif base_start and (ex.nights is not None or ex.duration_days):
+            nights = ex.nights if ex.nights is not None else max(ex.duration_days - 1, 0)
+            set_field("end_date", base_start + dt.timedelta(days=nights))
+
+        # Travellers
+        if any(v is not None for v in (ex.adults, ex.children, ex.seniors)):
+            adults = ex.adults if ex.adults is not None else (
+                data["travellers"]["adults"] if travellers_confirmed else 0)
+            seniors = ex.seniors if ex.seniors is not None else data["travellers"]["seniors"]
+            children = ex.children if ex.children is not None else data["travellers"]["children"]
+            if adults + seniors == 0:
+                adults = 1  # someone has to travel with the children
+            set_field("travellers", {"adults": adults, "children": children, "seniors": seniors})
+            travellers_confirmed = True
+
+        # Budget and preferences
+        people = sum(data["travellers"].values())
+        if ex.budget_total:
+            set_field("budget_total", ex.budget_total)
+        elif ex.budget_per_person:
+            set_field("budget_total", ex.budget_per_person * max(people, 1))
+        elif ex.no_budget:
+            set_field("budget_total", None)
+        for name in ("style", "pace", "diet"):
+            if getattr(ex, name):
+                set_field(f"preferences.{name}", getattr(ex, name))
+        if ex.min_hotel_stars:
+            set_field("preferences.min_hotel_stars", ex.min_hotel_stars)
+        prefs = data["preferences"]
+        for name in ("interests", "preferred_modes", "avoid_modes"):
+            values = getattr(ex, name)
+            if values:
+                merged = list(dict.fromkeys([*prefs[name], *values]))
+                set_field(f"preferences.{name}", merged)
+        tags = [t for t in ex.hotel_area_tags if t in AREA_TAGS]
+        if tags:
+            set_field("preferences.hotel_area_tags", list(dict.fromkeys(tags)))
+        if ex.one_way is not None:
+            set_field("one_way", ex.one_way)
+
+        # Validate the merged request.
+        try:
+            new_request = TripRequest.model_validate(data)
+        except ValidationError as e:
+            msg = e.errors()[0]["msg"].removeprefix("Value error, ")
+            problems.append(_friendly(msg))
+            new_request = request
+        problems += _date_problems(new_request, today)
+
+        if problems:
+            return IntakeResult(status=IntakeStatus.CLARIFY, request=_drop_bad_dates(new_request, today),
+                                travellers_confirmed=travellers_confirmed, changed_fields=changed,
+                                pending=PendingQuestion(kind=PendingKind.MISSING_INFO,
+                                                        text=" ".join(problems)),
+                                reply=" ".join(problems))
+
+        question = self._missing_question(new_request, travellers_confirmed)
+        if question:
+            return IntakeResult(status=IntakeStatus.CLARIFY, request=new_request,
+                                travellers_confirmed=travellers_confirmed, changed_fields=changed,
+                                pending=PendingQuestion(kind=PendingKind.MISSING_INFO, text=question),
+                                reply=question)
+        return IntakeResult(status=IntakeStatus.READY, request=new_request,
+                            travellers_confirmed=travellers_confirmed, changed_fields=changed)
+
+    # ---------------------------------------------------------------- questions
+
+    def _missing_question(self, r: TripRequest, travellers_confirmed: bool) -> str | None:
+        asks = []
+        missing = set(r.missing_fields())
+        if "destination_city_id" in missing:
+            asks.append("where you'd like to go")
+        if "origin_city_id" in missing:
+            asks.append("which city you're starting from")
+        if "start_date" in missing:
+            asks.append("when you want to leave")
+        if "end_date" in missing and "start_date" not in missing:
+            asks.append("when you'll return (or how many days)")
+        elif "end_date" in missing:
+            asks.append("how many days the trip is")
+        if not travellers_confirmed:
+            asks.append("how many people are travelling (adults, children, seniors)")
+        if not asks:
+            return None
+        known = []
+        if r.destination_city_id:
+            known.append(f"to {self._places.city(r.destination_city_id).name}")
+        if r.origin_city_id:
+            known.append(f"from {self._places.city(r.origin_city_id).name}")
+        lead = f"Great, a trip {' '.join(known)}! " if known else ""
+        body = asks[0] if len(asks) == 1 else ", ".join(asks[:-1]) + " and " + asks[-1]
+        return f"{lead}Could you tell me {body}?"
+
+    def _unknown_city_message(self, text: str) -> str:
+        r = self._places.resolver
+        old = r.FUZZY_THRESHOLD
+        try:
+            r.FUZZY_THRESHOLD = 62.0
+            res = r.resolve(text)
+        finally:
+            r.FUZZY_THRESHOLD = old
+        suggestions = [m.city.name for m in ((res.best, *res.alternatives) if res.best else ())]
+        msg = (f"I don't cover “{text}” yet; I plan trips between "
+               f"{len(self._places.cities)} Indian cities and destinations.")
+        if suggestions:
+            msg += f" Did you mean {' or '.join(suggestions)}?"
+        return msg
+
+
+def _has_details(ex: TripDetailsExtraction) -> bool:
+    return any([ex.origin, ex.destination, ex.start_date, ex.end_date, ex.duration_days,
+                ex.adults, ex.budget_total, ex.selected_option])
+
+
+def _friendly(msg: str) -> str:
+    return {
+        "end_date is before start_date": "The return date is before the start date. "
+                                         "Could you check the dates?",
+        "origin and destination are the same city": "The origin and destination are the same. "
+                                                    "Where would you like to go?",
+    }.get(msg, f"Something doesn't add up: {msg}.")
+
+
+def _date_problems(r: TripRequest, today: dt.date) -> list[str]:
+    out = []
+    if r.start_date and r.start_date < today:
+        out.append(f"{r.start_date:%d %b %Y} is in the past. When would you like to travel?")
+    elif r.start_date and (r.start_date - today).days > MAX_DAYS_AHEAD:
+        out.append("I can plan trips up to a year ahead. Could you pick an earlier date?")
+    if r.nights is not None and r.nights + 1 > MAX_TRIP_DAYS:
+        out.append(f"I can plan trips of up to {MAX_TRIP_DAYS} days. Could you shorten it?")
+    return out
+
+
+def _drop_bad_dates(r: TripRequest, today: dt.date) -> TripRequest:
+    if r.start_date and (r.start_date < today or (r.start_date - today).days > MAX_DAYS_AHEAD
+                         or (r.nights or 0) + 1 > MAX_TRIP_DAYS):
+        return r.model_copy(update={"start_date": None, "end_date": None})
+    return r
+
+
+GREETING = ("Hi! I plan trips within India: transport, hotel and a day-by-day itinerary. "
+            "Tell me where and when, e.g. “4 days in Goa from Lucknow from 15 Jan, 2 adults, "
+            "budget 40k”.")
+OFF_TOPIC = ("I can only help with planning trips within India. Tell me where you'd like to go, "
+             "from where, when, and who's travelling.")

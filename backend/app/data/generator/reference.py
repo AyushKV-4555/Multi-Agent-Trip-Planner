@@ -59,6 +59,7 @@ class Reference:
     airports: tuple[RefAirport, ...]  # city airports + standalone
     stations: tuple[RefStation, ...]
     climate: dict[str, list[dict]]  # city_id -> 12 monthly records (may be empty)
+    attractions: dict[str, list[dict]] = field(default_factory=dict)
 
 
 def _read_json(name: str) -> dict:
@@ -100,4 +101,10 @@ def load_reference() -> Reference:
         stations.append(RefStation(s["code"], s["name"], s["lat"], s["lon"]))
 
     climate = _read_json("climate_normals.json").get("cities", {})
-    return Reference(tuple(cities), tuple(airports), tuple(stations), climate)
+    raw_attr = _read_json("attractions.json")
+    columns = raw_attr.get("_columns", [])
+    attractions = {
+        city_id: [dict(zip(columns, row, strict=False)) for row in rows]
+        for city_id, rows in raw_attr.get("cities", {}).items()
+    }
+    return Reference(tuple(cities), tuple(airports), tuple(stations), climate, attractions)

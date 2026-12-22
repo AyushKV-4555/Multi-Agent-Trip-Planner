@@ -18,8 +18,18 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # LLM
+    # LLM. gpt-oss-120b with function calling was the only Groq combination that extracted
+    # trip details reliably in testing (json_schema mode returned all nulls; 20b got years wrong).
     groq_api_key: SecretStr | None = None
+    llm_provider: Literal["groq"] = "groq"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_fast_model: str = "openai/gpt-oss-20b"
+    llm_temperature: float = 0.1
+    llm_timeout_seconds: float = 45.0
+    llm_max_retries: int = 2
+
+    # Planner limits
+    max_replans: int = 3
 
     # Database
     database_url: str = "postgresql+asyncpg://trip:trip@localhost:5433/tripplanner"

@@ -1,0 +1,47 @@
+"""Live checks against the real LLM (opt-in: RUN_LLM_TESTS=1). They guard the assumptions the
+scripted scenario tests make about extraction: phrasing in, structured fields out."""
+
+import datetime as dt
+import os
+
+import pytest
+
+from app.agents.intake import SYSTEM_PROMPT, Intent, TripDetailsExtraction, repair_year
+from app.config import get_settings
+
+pytestmark = [pytest.mark.llm,
+              pytest.mark.skipif(os.getenv("RUN_LLM_TESTS") != "1", reason="set RUN_LLM_TESTS=1")]
+
+TODAY = dt.date(2026, 12, 22)
+
+
+async def _extract(text: str) -> TripDetailsExtraction:
+    from app.llm.groq import GroqLLM
+    system = SYSTEM_PROMPT.format(today=TODAY.isoformat(), weekday=TODAY.strftime("%A"),
+                                  known="nothing yet", pending="none")
+    return await GroqLLM(get_settings()).structured(TripDetailsExtraction, system, [("user", text)])
+
+
+async def test_full_request():
+    ex = await _extract("4 days in Goa from Lucknow from 15 Jan, 2 adults and a kid, 40k, veg")
+    assert ex.intent is Intent.PLAN_TRIP
+    assert ex.destination.lower() == "goa" and ex.origin.lower() == "lucknow"
+    assert repair_year(ex.start_date, "from 15 Jan", TODAY) == dt.date(2027, 1, 15)
+    assert (ex.duration_days == 4) or ex.end_date == dt.date(2027, 1, 18)
+    assert ex.adults == 2 and ex.children == 1
+    assert ex.budget_total == 40_000
+    assert ex.diet and ex.diet.value == "vegetarian"
+
+
+async def test_preferences_and_budget_per_person():
+    ex = await _extract("Manali trip, no flights please, 15k per person, we like adventure")
+    assert "flight" in [m.value for m in ex.avoid_modes]
+    assert ex.budget_per_person == 15_000
+    assert any("advent" in i.lower() for i in ex.interests)
+
+
+async def test_option_selection_and_greeting():
+    ex = await _extract("let's go with option 2")
+    assert ex.selected_option == 2
+    ex = await _extract("hello there!")
+    assert ex.intent is Intent.GREETING
