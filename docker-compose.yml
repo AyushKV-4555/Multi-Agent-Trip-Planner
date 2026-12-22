@@ -1,3 +1,5 @@
+# Whole stack:   docker compose up --build      → http://localhost:8000
+# Database only: docker compose up -d postgres  (local development; see README)
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -15,6 +17,29 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  app:
+    build: .
+    image: trip-planner:latest
+    container_name: tripplanner-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://trip:trip@postgres:5432/tripplanner
+      # From your shell or the .env file next to this one. Without it the app still runs:
+      # short replies work and anything needing the model says so honestly.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      APP_TODAY: ${APP_TODAY:-}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-20}
+      WEATHER_PROVIDER: ${WEATHER_PROVIDER:-open_meteo}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+    restart: unless-stopped
 
 volumes:
   pgdata:

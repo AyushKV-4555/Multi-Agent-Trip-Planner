@@ -5,11 +5,45 @@ request, such as *"4 days in Goa from Lucknow in January, 2 people, under ₹40k
 It handles the messy cases: no direct flight, sold-out dates, hill towns with no airport, monsoon
 weather, budget trade-offs, and changes after booking.
 
-> **Status: phase 5 of 7 complete.** A web app (FastAPI + React) and a CLI over the same planner:
-> conversation, parallel search, optimisation, itinerary, validation, self-correction, grounded
-> travel advice, approval, partial re-planning and memory, then booking with rollback,
-> cancellations with policy refunds, and rebooking after disruptions.
+> **Status: complete (7 of 7 phases).** A web app (FastAPI + React) and a CLI over the same
+> planner: conversation, parallel search, optimisation, itinerary, validation, self-correction,
+> grounded travel advice, approval, partial re-planning and memory, then booking with rollback,
+> cancellations with policy refunds, and rebooking after disruptions. Guardrails, four eval
+> suites gating CI, optional Langfuse tracing, and one-command Docker deployment.
 > The original sequential prototype is kept in [`legacy/`](legacy/) for comparison.
+
+## Quick start
+
+```bash
+cp .env.example .env            # add GROQ_API_KEY (free at console.groq.com)
+docker compose up --build       # → http://localhost:8000
+```
+
+The first start migrates the database, generates the dataset and indexes the travel guides
+(about 2 minutes). Later starts reuse them. A [demo script](docs/DEMO.md) walks through every
+feature in 10 minutes, and the [eval report](docs/EVALS.md) shows how well it works.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React UI<br/>chat · itinerary · map · budget · bookings"] -- "SSE /api/chat" --> API
+    subgraph API["FastAPI"]
+        G["guardrails<br/>PII redaction · injection refusal"] --> RL["rate limit ·<br/>one turn per thread"]
+    end
+    API --> P
+    subgraph P["LangGraph planner (checkpointed per conversation)"]
+        I[intake] --> S["parallel search<br/>transport · stay · weather · tips"] --> O[optimise] --> IT[itinerary] --> V[validate]
+        V -- errors --> R["replan<br/>(supervisor)"] --> S
+        V -- ok --> A["approval<br/>interrupt()"] --> B["book (saga)"]
+        B --> C["cancel · disruptions · rebook"]
+    end
+    P -- "extraction, judgement, summary" --> LLM["Groq<br/>gpt-oss-120b / 20b"]
+    P --> PR["providers<br/>flights · trains · buses · hotels<br/>(mock, behind real interfaces)"]
+    P --> KB["knowledge base<br/>pgvector + full-text, RRF"]
+    P --> DB[("Postgres<br/>checkpoints · trips · bookings · payments")]
+    P -. optional .-> LF[Langfuse traces]
+```
 
 ## Roadmap
 
@@ -20,8 +54,80 @@ weather, budget trade-offs, and changes after booking.
 | 3. Grounding & conversation | RAG knowledge base (pgvector), checkpointer, human approval, partial re-planning, memory | ✅ |
 | 4. Booking | Saga booking with undo, price drift, cancellation/refunds, disruption rebooking | ✅ |
 | 5. API & UI | FastAPI + SSE streaming, React UI with map, timeline, budget, plan diffs | ✅ |
-| 6. Quality | Guardrails, scenario tests, eval suite, Langfuse tracing, CI | |
-| 7. Ship | Docker Compose for everything, demo | |
+| 6. Quality | Guardrails, scenario tests, eval suite, Langfuse tracing, CI | ✅ |
+| 7. Ship | Docker Compose for everything, demo | ✅ |
+
+## Phase 7: shipping
+
+- **One image** (`Dockerfile`, multi-stage). Node builds the React UI. A slim Python 3.12 image
+  runs the API and serves the UI on the same origin. The embedding model is baked in, so
+  start-up needs no downloads and the app runs as a non-root user with a health check.
+- **One command** (`docker-compose.yml`): Postgres with pgvector, plus the app, started once the
+  database is healthy. The entrypoint is idempotent. It runs migrations, seeds only an empty
+  database (`seed --if-empty`), and re-indexes the guides only when they changed. A restart
+  keeps conversations, bookings and the index.
+- **Configuration** comes from `.env`. Empty values count as unset, so `APP_TODAY=` and unset
+  compose variables don't break start-up. That bug was found while containerising.
+- **Verified cold.** A fresh database through the image's entrypoint: migrate, seed (same
+  dataset fingerprint as development), index 2,178 passages, then every eval suite on Linux,
+  all passing.
+- **Browser smoke test** (`e2e/ui_smoke.py`, Playwright) against the running container: plan,
+  usage line, injection refusal, PII redaction with a grounded answer, booking, reload, and no
+  console errors.
+- [`docs/DEMO.md`](docs/DEMO.md) is a 10-minute interview walkthrough, with the point each step
+  makes and answers to likely questions.
+
+## Phase 6: quality
+
+**Guardrails** (`app/guardrails/`) run before the graph. LangGraph checkpoints a turn's input
+before the first node runs, so screening any later would be too late to keep data out of
+storage.
+- **Personal data is redacted**: card numbers (Luhn-checked), Aadhaar, phone numbers, PAN, UPI
+  ids and emails. The traveller is told what was removed, and none of it reaches the model, the
+  database or traces.
+- **Prompt injection** ("ignore previous instructions…") is refused without a model call, and
+  the conversation is left untouched.
+- **Replies are scrubbed** of anything shaped like an API key.
+- **Rate limiting**: per-client sliding windows on chat and simulated events (429 with
+  `Retry-After`), on top of one turn per conversation at a time.
+
+**Evals** (`app/evals/`, details in [`docs/EVALS.md`](docs/EVALS.md)). Four suites, gating CI:
+
+| Suite | Measures | Result |
+|---|---|---|
+| planner (offline) | 40 generated requests through the whole graph: answered, invariants, budget honesty, constraints | all gates 100%; valid plan 60% (the rest are justified questions) |
+| intake | 26 real phrasings → structured request | 96% of cases fully correct, 97% field accuracy |
+| advisor | retrieval quality; grounded answers vs. refusals | 83% / 83%; 100% refusals with nothing invented |
+| e2e | 5 multi-turn conversations, plan → change → book → cancel part | 100% |
+
+LLM answers are **recorded and replayed**: CI needs no API key, results are identical on any
+machine, and a prompt change that isn't re-recorded fails the build instead of quietly calling
+the API. Making that robust needed three things:
+- **masking** run-time identifiers (PNRs, trip ids) in the cache key;
+- **snapshotting retrieval**, because pgvector's HNSW index orders near-ties differently on
+  each build;
+- **a gate on replay misses**, because graceful degradation was hiding them.
+
+The known misses are listed in the report rather than tuned away.
+
+**Usage accounting** (`app/llm/usage.py`). Every turn reports its model calls, tokens and time.
+The UI shows them under "What I did", and the evals total them. Groq's per-minute limits are
+waited out using the server's own retry hint; a daily quota fails fast.
+
+**Tracing** (`app/observability.py`, optional). With `LANGFUSE_PUBLIC_KEY` and
+`LANGFUSE_SECRET_KEY` set (and `pip install -e ".[observability]"`), every graph run becomes a
+Langfuse trace: nodes and LLM calls with prompts, tokens and latency, grouped by conversation
+and user. Prompts are traced after redaction. Verified against Langfuse SDK 5.3: spans are
+produced and exported, and an unreachable host never affects planning.
+
+**CI** (`.github/workflows/ci.yml`):
+- **backend**: ruff, migrations plus `alembic check`, the full test suite on a pgvector
+  service, seed and index, then all evals, with the report posted to the run summary;
+- **frontend**: typecheck and build;
+- **docker**: the image builds.
+
+Advisor answers had shown raw `<sub>` tags in the chat. Replies are now plain markdown
+everywhere.
 
 ## Phase 5: web app
 
@@ -303,10 +409,11 @@ through computed **gateways**: the nearest airports and stations, with road dist
 
 ## Running it
 
-Prerequisites: Python 3.12+, Node 20+, Docker.
+Everything in Docker: see [Quick start](#quick-start). For development, prerequisites are
+Python 3.12+, Node 20+ and Docker.
 
 ```bash
-docker compose up -d                       # Postgres 17 + pgvector on localhost:5433
+docker compose up -d postgres              # Postgres 17 + pgvector on localhost:5433
 cp .env.example .env                       # then fill in keys
 
 cd backend
@@ -339,4 +446,5 @@ pytest                          # all tests (LLM scripted, fully offline)
 pytest tests/unit               # no database needed
 RUN_LLM_TESTS=1 pytest tests/llm  # live checks against the real model (needs GROQ_API_KEY)
 ruff check .
+python -m app.evals             # eval suites (LLM ones replay recordings; see docs/EVALS.md)
 ```
