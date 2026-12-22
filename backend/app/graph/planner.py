@@ -30,6 +30,7 @@ import datetime as dt
 import logging
 import operator
 import uuid
+from collections.abc import AsyncIterator
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.runnables import RunnableConfig
@@ -93,6 +94,8 @@ class PlannerState(TypedDict, total=False):
     travellers_confirmed: bool
     pending: PendingQuestion | None
     reply: str | None
+    brief: str | None           # reply without the rendered plan, for UIs with a plan panel
+    changes: list[str]          # what the last new plan version changed
     events: Annotated[list[str], _events]
     profile_note: str | None
     question_cities: list[str]
@@ -128,9 +131,32 @@ class PlannerState(TypedDict, total=False):
     disruption: Assessment | None
 
 
+class Progress(BaseModel):
+    """One finished graph step, streamed while a turn runs."""
+    node: str
+    label: str
+    events: list[str] = Field(default_factory=list)
+
+
+NODE_LABELS = {
+    "load_profile": "Loading your preferences", "intake": "Understanding your request",
+    "advise": "Checking the travel guides", "prepare": "Starting the searches",
+    "outbound": "Searching journeys there", "return": "Searching journeys back",
+    "stay": "Searching hotels", "weather": "Checking the weather", "guide": "Finding local tips",
+    "optimize": "Choosing the best combination", "itinerary": "Building the day-by-day plan",
+    "validate": "Checking the plan", "replan": "Fixing a problem", "present": "Writing it up",
+    "finalize": "Saving your approval", "book": "Booking with suppliers",
+    "cancel": "Working out refunds", "action": "Carrying out your choice",
+    "disrupt": "Assessing the disruption", "respond": "Replying",
+    "await_approval": "Waiting for your approval",
+}
+
+
 class TurnResult(BaseModel):
     thread_id: str
     reply: str
+    brief: str | None = None
+    changes: list[str] = Field(default_factory=list)
     plan: TripPlan | None = None
     pending: PendingQuestion | None = None
     trip_id: str | None = None
@@ -327,10 +353,10 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                                  + render_question(q)}
             key = {"outbound": "outbound", "return": "return_journey", "stay": "stay"}[comp]
             new_plan = rebuilt(plan, state, **{key: opt.journey or opt.stay})
-            reply = ("✅ Rebooked.\n\n" + "\n".join(render_items(outcome.items))
-                     + f"\n\nI've {outcome.message}.\n\n"
-                     + await _show(state, plan, new_plan))
-            return {**done, **await _adopt(config, state, new_plan), "reply": reply, "pending": None,
+            lead = ("✅ Rebooked.\n\n" + "\n".join(render_items(outcome.items))
+                    + f"\n\nI've {outcome.message}.\n\n")
+            shown = await _show(state, plan, new_plan, lead)
+            return {**done, **await _adopt(config, state, new_plan), **shown, "pending": None,
                     "disruption": None, "bookings": await ctx.booking.repo.active(trip_id),
                     "events": [f"rebooked {comp}: {outcome.items[0].pnr}"]}
         return {**done, "reply": "That option has expired. What would you like to do?"}
@@ -353,9 +379,11 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         await ctx.trips.save_plan(config["configurable"]["thread_id"], state.get("user_id"), new_plan)
         return {"presented": new_plan, "plan": new_plan}
 
-    async def _show(state: PlannerState, old: TripPlan, new: TripPlan) -> str:
-        return await ctx.presenter.present(new, use_llm=False, changes=diff_plans(old, new),
-                                           previous_version=old.version)
+    async def _show(state: PlannerState, old: TripPlan, new: TripPlan, lead: str) -> dict:
+        changes = diff_plans(old, new)
+        pres = await ctx.presenter.present_parts(new, use_llm=False, changes=changes,
+                                                 previous_version=old.version)
+        return {"reply": lead + pres.full, "brief": lead + pres.brief, "changes": changes}
 
     def rebuilt(plan: TripPlan, state: PlannerState, **parts) -> TripPlan:
         """The same trip with one component replaced: itinerary, costs and checks redone."""
@@ -395,9 +423,10 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         if d.kind is DisruptionKind.DELAYED:
             key = "outbound" if d.component == "outbound" else "return_journey"
             new_plan = rebuilt(plan, state, **{key: a.shifted})
-            reply = (render_assessment(a, 0) + "\n\nNo action is needed from you; I've adjusted "
-                     "the itinerary around the new times.\n\n" + await _show(state, plan, new_plan))
-            return {**base, **await _adopt(config, state, new_plan), "reply": reply, "pending": None,
+            lead = (render_assessment(a, 0) + "\n\nNo action is needed from you; I've adjusted "
+                    "the itinerary around the new times.\n\n")
+            shown = await _show(state, plan, new_plan, lead)
+            return {**base, **await _adopt(config, state, new_plan), **shown, "pending": None,
                     "events": [*events, "itinerary shifted"]}
         q = disruption_question(a)
         return {**base, "disruption": a, "pending": q,
@@ -409,7 +438,8 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         plan = state["presented"]
         answer = interrupt({"type": "approval", "trip_id": state.get("trip_id"),
                             "version": plan.version, "total": plan.costs.total})
-        return Command(goto="intake", update={"user_input": answer, "reply": None, "events": None})
+        return Command(goto="intake", update={"user_input": answer, "reply": None, "brief": None,
+                                              "changes": [], "events": None})
 
     # ---------------------------------------------------------------- searches
 
@@ -562,11 +592,15 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         previous = state.get("presented")
         changes = diff_plans(previous, plan) if previous and previous.is_valid else []
         trip_id = await ctx.trips.save_plan(config["configurable"]["thread_id"], state.get("user_id"), plan)
-        reply = await ctx.presenter.present(plan, use_llm=ctx.narrate, changes=changes,
-                                            previous_version=previous.version if previous else None)
+        pres = await ctx.presenter.present_parts(
+            plan, use_llm=ctx.narrate, changes=changes,
+            previous_version=previous.version if previous else None)
+        reply, brief = pres.full, pres.brief
         if plan.is_valid:
             reply += f"\n\n{APPROVAL_PROMPT}"
-        return {"reply": reply, "pending": None, "presented": plan, "trip_id": trip_id,
+            brief += f"\n\n{APPROVAL_PROMPT}"
+        return {"reply": reply, "brief": brief, "changes": changes, "pending": None,
+                "presented": plan, "trip_id": trip_id,
                 "status": "draft", "awaiting_approval": plan.is_valid,
                 "history": [("assistant", _history_note(plan))],
                 "events": [f"saved {trip_id} v{plan.version}"]}
@@ -695,29 +729,62 @@ class TripPlanner:
 
     async def chat(self, text: str, thread_id: str | None = None,
                    user_id: str | None = None) -> TurnResult:
+        result = None
+        async for item in self.chat_stream(text, thread_id, user_id):
+            if isinstance(item, TurnResult):
+                result = item
+        return result
+
+    async def chat_stream(self, text: str, thread_id: str | None = None, user_id: str | None = None
+                          ) -> AsyncIterator["Progress | TurnResult"]:
+        """Yields a Progress per graph step as it finishes, then the TurnResult."""
         thread_id = thread_id or uuid.uuid4().hex
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id, "user_id": user_id},
-                                  "recursion_limit": 80}
+        config = self._config(thread_id, user_id)
         snapshot = await self.graph.aget_state(config)
         if snapshot.interrupts:  # paused at the approval step: this message is the answer
-            await self.graph.ainvoke(Command(resume=text), config)
+            payload: Any = Command(resume=text)
         else:
-            await self.graph.ainvoke({"user_input": text, "events": None, "reply": None,
-                                      "event": None}, config)
-        return await self._result(thread_id, config)
+            payload = {"user_input": text, "events": None, "reply": None, "brief": None,
+                       "changes": [], "event": None}
+        async for p in self._stream(payload, config):
+            yield p
+        yield await self._result(thread_id, config)
 
     async def notify(self, thread_id: str, event: Disruption) -> TurnResult:
         """A supplier pushed a change (delay, cancellation, overbooking) for this thread's trip."""
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "recursion_limit": 80}
+        config = self._config(thread_id, None)
         snapshot = await self.graph.aget_state(config)
         if snapshot.interrupts:  # a plan is waiting for approval: nothing is booked yet
             return TurnResult(thread_id=thread_id, reply="There's no booked trip on this conversation.")
-        await self.graph.ainvoke({"event": event, "events": None, "reply": None}, config)
+        async for _ in self._stream({"event": event, "events": None, "reply": None, "brief": None,
+                                     "changes": []}, config):
+            pass
         return await self._result(thread_id, config)
+
+    async def state(self, thread_id: str) -> TurnResult | None:
+        """Where a conversation stands (e.g. a page reload). None if the thread is unknown."""
+        config = self._config(thread_id, None)
+        snapshot = await self.graph.aget_state(config)
+        if not snapshot.values:
+            return None
+        return await self._result(thread_id, config)
+
+    @staticmethod
+    def _config(thread_id: str, user_id: str | None) -> RunnableConfig:
+        return {"configurable": {"thread_id": thread_id, "user_id": user_id}, "recursion_limit": 80}
+
+    async def _stream(self, payload: Any, config: RunnableConfig) -> AsyncIterator["Progress"]:
+        async for update in self.graph.astream(payload, config, stream_mode="updates"):
+            for node, values in update.items():
+                if node.startswith("__"):  # __interrupt__: the turn ends waiting for the traveller
+                    continue
+                events = (values or {}).get("events") or [] if isinstance(values, dict) else []
+                yield Progress(node=node, label=NODE_LABELS.get(node, node), events=events)
 
     async def _result(self, thread_id: str, config: RunnableConfig) -> TurnResult:
         state = (await self.graph.aget_state(config)).values
         return TurnResult(thread_id=thread_id, reply=state.get("reply") or "",
+                          brief=state.get("brief"), changes=state.get("changes") or [],
                           plan=state.get("presented") or state.get("plan"),
                           pending=state.get("pending"), trip_id=state.get("trip_id"),
                           status=state.get("status", "draft"),

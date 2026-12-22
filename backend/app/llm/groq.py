@@ -8,7 +8,7 @@ from langchain_groq import ChatGroq
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.llm.base import LLMError, Message, Role, T
+from app.llm.base import LLMError, LLMUnavailable, Message, Role, T
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +18,12 @@ def _to_lc(system: str, messages: list[Message]) -> list[BaseMessage]:
     for role, content in messages:
         out.append(HumanMessage(content) if role == "user" else AIMessage(content))
     return out
+
+
+def _quota_exhausted(e: Exception) -> bool:
+    """A daily quota (429 ... 'per day'), unlike a per-minute limit, won't clear by retrying."""
+    text = str(e)
+    return getattr(e, "status_code", None) == 429 and ("per day" in text or "(RPD)" in text)
 
 
 class GroqLLM:
@@ -51,6 +57,9 @@ class GroqLLM:
                     f"Your previous answer did not match the schema: {e.errors()[:3]}. "
                     "Call the tool again with valid arguments.")]
             except Exception as e:  # network, rate limit, tool-call parse failures
+                if _quota_exhausted(e):
+                    log.warning("LLM quota exhausted: %s", e)
+                    raise LLMUnavailable("the language model's daily quota is used up") from e
                 last = e
                 log.warning("LLM structured call failed (attempt %s): %s", attempt + 1, e)
                 await asyncio.sleep(0.6 * 2 ** attempt)
@@ -66,6 +75,9 @@ class GroqLLM:
                     return content.strip()
                 last = LLMError("empty response")
             except Exception as e:
+                if _quota_exhausted(e):
+                    log.warning("LLM quota exhausted: %s", e)
+                    raise LLMUnavailable("the language model's daily quota is used up") from e
                 last = e
                 log.warning("LLM text call failed (attempt %s): %s", attempt + 1, e)
                 await asyncio.sleep(0.6 * 2 ** attempt)

@@ -62,5 +62,27 @@ def test_short_replies_are_never_lost():
     assert correct_short_reply(blank, "approve", None, has_plan=False).intent is Intent.PLAN_TRIP
     assert correct_short_reply(blank, "yes", actions, has_plan=True).selected_option == 1
     assert correct_short_reply(blank, "option 2", actions, has_plan=True).selected_option == 2
-    detailed = TripDetailsExtraction(intent="plan_trip", budget_total=50_000)
-    assert correct_short_reply(detailed, "ok", None, has_plan=True).intent is Intent.PLAN_TRIP
+    # Details re-extracted from the history don't stop a bare "approve" from approving...
+    echoed = TripDetailsExtraction(intent="plan_trip", destination="Goa", budget_total=90_000)
+    approved = correct_short_reply(echoed, "approve", None, has_plan=True)
+    assert approved.intent is Intent.APPROVE and approved.destination is None
+    # ...but a real change that starts with "ok" is left alone.
+    change = TripDetailsExtraction(intent="plan_trip", budget_total=50_000)
+    assert correct_short_reply(change, "ok, make it 50k", None, has_plan=True) is change
+
+
+async def test_short_replies_work_when_the_llm_is_down():
+    import datetime as dt
+
+    from app.agents.intake import LLM_DOWN, IntakeAgent, IntakeStatus, TripDetailsExtraction
+    from app.domain.trip import TripRequest
+    from app.llm.base import LLMUnavailable
+    from app.llm.fake import ScriptedLLM
+
+    llm = ScriptedLLM().script(TripDetailsExtraction, LLMUnavailable("quota"))
+    agent = IntakeAgent(llm, places=None)
+    kw = dict(history=[], request=TripRequest(), travellers_confirmed=True, pending=None,
+              today=dt.date(2026, 12, 22), has_plan=True)
+    assert (await agent.handle(user_text="approve", **kw)).status is IntakeStatus.APPROVE
+    res = await agent.handle(user_text="make it cheaper", **kw)
+    assert res.status is IntakeStatus.CLARIFY and res.reply == LLM_DOWN

@@ -1,5 +1,6 @@
 """Application settings, loaded from environment variables and the repo-root .env file."""
 
+import datetime as dt
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -55,6 +56,13 @@ class Settings(BaseSettings):
     # Booking. Comma-separated fault rules for the mock suppliers, e.g.
     # BOOKING_FAULTS="price:outbound=+15%,payment=declined" (see app/booking/gateway.py).
     booking_faults: str = ""
+
+    # Web API. demo_mode enables the fault/disruption controls (never on in production).
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    demo_mode: bool = True
+    app_today: dt.date | None = None  # pin "today" for demos and reproducible runs
 
     # Synthetic data
     data_seed: int = 42

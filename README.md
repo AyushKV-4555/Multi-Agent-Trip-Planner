@@ -5,10 +5,10 @@ request, such as *"4 days in Goa from Lucknow in January, 2 people, under ₹40k
 It handles the messy cases: no direct flight, sold-out dates, hill towns with no airport, monsoon
 weather, budget trade-offs, and changes after booking.
 
-> **Status: phase 4 of 7 complete.** The planner works end to end from the CLI: conversation,
-> parallel search, optimisation, itinerary, validation, self-correction, grounded travel advice,
-> approval, partial re-planning and memory, then booking with rollback, cancellations with
-> policy refunds, and rebooking after disruptions. The API and UI come in phase 5.
+> **Status: phase 5 of 7 complete.** A web app (FastAPI + React) and a CLI over the same planner:
+> conversation, parallel search, optimisation, itinerary, validation, self-correction, grounded
+> travel advice, approval, partial re-planning and memory, then booking with rollback,
+> cancellations with policy refunds, and rebooking after disruptions.
 > The original sequential prototype is kept in [`legacy/`](legacy/) for comparison.
 
 ## Roadmap
@@ -19,9 +19,58 @@ weather, budget trade-offs, and changes after booking.
 | 2. Core planning | Intake (follow-up questions), supervisor, transport/stay agents, budget optimizer, validator + replan loop, itinerary | ✅ |
 | 3. Grounding & conversation | RAG knowledge base (pgvector), checkpointer, human approval, partial re-planning, memory | ✅ |
 | 4. Booking | Saga booking with undo, price drift, cancellation/refunds, disruption rebooking | ✅ |
-| 5. API & UI | FastAPI + SSE streaming, React UI with map, timeline, budget, plan diffs | |
+| 5. API & UI | FastAPI + SSE streaming, React UI with map, timeline, budget, plan diffs | ✅ |
 | 6. Quality | Guardrails, scenario tests, eval suite, Langfuse tracing, CI | |
 | 7. Ship | Docker Compose for everything, demo | |
+
+## Phase 5: web app
+
+```bash
+cd backend && python -m app.api            # API on :8000 (also serves frontend/dist if built)
+cd frontend && npm install && npm run dev  # UI on :5173, proxies /api to :8000
+```
+
+**UI** (`frontend/`, React 19 + TypeScript + Tailwind + Leaflet). Chat on the left; the plan on
+the right in four tabs:
+- **Itinerary**: journeys leg by leg, the hotel, a day-by-day timeline with weather, local tips
+  with sources, and a "what changed" banner on every new version.
+- **Map**: numbered stops in visiting order, one colour per day, routes from the hotel.
+- **Budget**: cost breakdown against the budget, per person and per night.
+- **Bookings**: PNRs and ticket status, payments and refunds, the audit trail, plus demo
+  controls to inject faults or simulate supplier events.
+
+Options the planner offers become buttons, "Approve & book" appears when a plan is waiting, and
+progress streams live while the agents work. The conversation id lives in the URL, so a reload
+or a shared link resumes it from the server.
+
+**API** (`backend/app/api/`):
+
+| Endpoint | |
+|---|---|
+| `POST /api/chat` | One message. Server-sent events: `thread`, a `progress` per finished graph step, then `result` (reply, plan, options, bookings, map data) |
+| `GET /api/threads/{id}` | Where a conversation stands |
+| `GET /api/threads/{id}/trip` | Bookings, payments, audit trail |
+| `POST /api/threads/{id}/disruptions` | Simulate a supplier event (demo mode) |
+| `GET/PUT /api/demo/faults` | Inject booking faults (demo mode) |
+
+- **A closed tab can't cut a booking in half.** Each turn runs in its own task feeding a queue,
+  and the response only reads the queue. If the browser disconnects, the turn still finishes
+  and is checkpointed.
+- **One turn per conversation at a time.** A second message gets a 409.
+- **Failures are reported, not leaked.** A crash becomes an `error` event with a generic
+  message; details go to the log.
+- **Running out of LLM quota.** A daily-quota 429 from Groq fails fast instead of retrying.
+  Short replies ("approve", "2") still work without the model, and anything else gets an honest
+  "try again later".
+- The chat shows a short `brief` (what changed, summary, next step); the CLI still prints the
+  full plan from `reply`.
+
+Bugs found by driving the real UI with Playwright, all fixed:
+- Newer browsers return a Promise from `scrollIntoView`, so an arrow-bodied React effect handed
+  React a non-function cleanup, which blanked the page on first load.
+- The page fetched a new conversation's state before its first turn had saved anything, and
+  the 404 reset the conversation.
+- A bare "approve" was misread when the model re-extracted trip details from the history.
 
 ## Phase 4: booking, cancellations and disruptions
 
@@ -254,7 +303,7 @@ through computed **gateways**: the nearest airports and stations, with road dist
 
 ## Running it
 
-Prerequisites: Python 3.12+, Docker.
+Prerequisites: Python 3.12+, Node 20+, Docker.
 
 ```bash
 docker compose up -d                       # Postgres 17 + pgvector on localhost:5433
@@ -267,6 +316,9 @@ alembic upgrade head
 python -m app.cli seed
 python -m app.cli index-guides             # downloads the embedding model once (~130 MB)
 ```
+
+Then either the web app (`python -m app.api` and, in `frontend/`, `npm install && npm run dev`,
+then open http://localhost:5173) or the CLI (`python -m app.cli chat --trace`).
 
 Try the providers (add `--today YYYY-MM-DD` to pin the date that prices depend on):
 

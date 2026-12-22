@@ -180,11 +180,13 @@ def correct_short_reply(ex: "TripDetailsExtraction", text: str, pending: Pending
     options = pending.options if pending else []
     if options and ex.selected_option is None and (m := _NUMBER.match(text)):
         return ex.model_copy(update={"selected_option": int(m.group(1))})
-    if ex.intent in (Intent.PLAN_TRIP, Intent.GREETING) and not _has_details(ex) and _YES.match(text):
+    # The whole message is a yes-word, so anything else the model extracted came from the history
+    # (seen live: "approve" re-extracting the trip's cities and dates), not from the user.
+    if ex.intent in (Intent.PLAN_TRIP, Intent.GREETING, Intent.APPROVE) and _YES.match(text):
         if any(o.action for o in options):
-            return ex.model_copy(update={"selected_option": 1})
+            return TripDetailsExtraction(intent=Intent.PLAN_TRIP, selected_option=1)
         if has_plan and not options:
-            return ex.model_copy(update={"intent": Intent.APPROVE})
+            return TripDetailsExtraction(intent=Intent.APPROVE)
     return ex
 
 
@@ -217,10 +219,14 @@ class IntakeAgent:
                                             [*history[-6:], ("user", user_text)])
         except LLMError as e:
             log.warning("intake extraction failed: %s", e)
-            return IntakeResult(status=IntakeStatus.CLARIFY, request=request,
-                                travellers_confirmed=travellers_confirmed, pending=pending,
-                                reply="Sorry, I couldn't process that. Could you rephrase your "
-                                      "trip details?")
+            # Without the model, short replies ("approve", "yes", "2") still work: they need no
+            # language understanding. Anything else gets an honest "try again".
+            blank = TripDetailsExtraction(intent=Intent.PLAN_TRIP)
+            ex = correct_short_reply(blank, user_text, pending, has_plan)
+            if ex is blank:
+                return IntakeResult(status=IntakeStatus.CLARIFY, request=request,
+                                    travellers_confirmed=travellers_confirmed, pending=pending,
+                                    reply=LLM_DOWN)
         ex = correct_short_reply(ex, user_text, pending, has_plan)
 
         # An option that stands for an action (accept a new price, confirm a cancellation, pick a
@@ -458,6 +464,8 @@ def _drop_bad_dates(r: TripRequest, today: dt.date) -> TripRequest:
     return r
 
 
+LLM_DOWN = ("I can't reach my language model right now, so I can't read that message. Please try "
+            "again in a few minutes. Short replies like “approve” or an option number still work.")
 GREETING = ("Hi! I plan trips within India: transport, hotel and a day-by-day itinerary. "
             "Tell me where and when, e.g. “4 days in Goa from Lucknow from 15 Jan, 2 adults, "
             "budget 40k”.")

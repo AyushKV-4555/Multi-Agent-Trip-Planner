@@ -12,6 +12,7 @@ Two layers:
 import json
 import logging
 import re
+from dataclasses import dataclass
 
 from app.agents.conversation import PendingQuestion
 from app.domain.plan import ActivityKind, Journey, Severity, TripPlan
@@ -187,6 +188,23 @@ def is_grounded(summary: str, plan: TripPlan, rendered: str) -> bool:
     return all(m.group(0).zfill(5) in rendered_times for m in _TIME.finditer(summary))
 
 
+@dataclass(frozen=True)
+class Presentation:
+    head: str              # "what changed", if this is a new version
+    summary: str | None    # LLM opening, fact-checked against the rendered plan
+    rendered: str          # the full deterministic plan (markdown)
+
+    @property
+    def full(self) -> str:
+        return self.head + (f"{self.summary}\n\n" if self.summary else "") + self.rendered
+
+    @property
+    def brief(self) -> str:
+        """For UIs that show the plan in their own panels: everything but the plan itself."""
+        plan_line = "" if self.summary else "Your plan is ready: see the itinerary, map and budget."
+        return (self.head + (self.summary or plan_line)).strip()
+
+
 class Presenter:
     def __init__(self, llm: LLM, places: PlaceDirectory) -> None:
         self._llm = llm
@@ -194,6 +212,11 @@ class Presenter:
 
     async def present(self, plan: TripPlan, use_llm: bool = True, changes: list[str] | None = None,
                       previous_version: int | None = None) -> str:
+        return (await self.present_parts(plan, use_llm, changes, previous_version)).full
+
+    async def present_parts(self, plan: TripPlan, use_llm: bool = True,
+                            changes: list[str] | None = None,
+                            previous_version: int | None = None) -> "Presentation":
         rendered = render_plan(plan, self._places)
         head = ""
         if changes:
@@ -202,7 +225,7 @@ class Presenter:
         elif previous_version is not None:
             head = "_Nothing in the plan needed to change._\n\n"
         summary = await self.summarise(plan, rendered) if use_llm and not changes else None
-        return head + (f"{summary}\n\n" if summary else "") + rendered
+        return Presentation(head=head, summary=summary, rendered=rendered)
 
     async def summarise(self, plan: TripPlan, rendered: str) -> str | None:
         facts = json.dumps(plan_facts(plan, self._places), default=str, ensure_ascii=False)

@@ -13,6 +13,10 @@ class LLMError(Exception):
     """The model could not produce a usable answer (after retries). Callers must degrade."""
 
 
+class LLMUnavailable(LLMError):
+    """The provider refuses for a while (e.g. a daily quota): retrying now won't help."""
+
+
 class LLM(Protocol):
     async def structured(self, schema: type[T], system: str, messages: list[Message], *,
                          role: Role = "main") -> T: ...

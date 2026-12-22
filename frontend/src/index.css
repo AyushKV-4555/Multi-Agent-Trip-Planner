@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Markdown replies from the planner (tables, lists, headings). */
+.prose-chat { line-height: 1.55; }
+.prose-chat p { margin: 0.4rem 0; }
+.prose-chat ul, .prose-chat ol { margin: 0.4rem 0; padding-left: 1.2rem; }
+.prose-chat ul { list-style: disc; }
+.prose-chat ol { list-style: decimal; }
+.prose-chat h3 { font-weight: 600; margin: 0.6rem 0 0.2rem; }
+.prose-chat table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.8rem; width: 100%; }
+.prose-chat th, .prose-chat td { border-bottom: 1px solid #e7e5e4; padding: 0.3rem 0.4rem; text-align: left; }
+.prose-chat code { background: #f5f5f4; padding: 0 0.25rem; border-radius: 0.25rem; font-size: 0.8em; }
+.prose-chat a { color: #0f766e; text-decoration: underline; }
+.prose-chat sub { font-size: 0.72rem; color: #78716c; }
+
+.stop-marker {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 9999px; color: white;
+  font: 600 12px/1 var(--font-sans); border: 2px solid white; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.hotel-marker { font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
+
+@keyframes pulse-dot { 0%, 100% { opacity: 0.3 } 50% { opacity: 1 } }
+.pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
