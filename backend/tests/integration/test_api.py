@@ -65,7 +65,15 @@ async def test_health(base_ctx, sessions):
 async def test_chat_streams_progress_then_a_plan_with_map(base_ctx, sessions):
     async with api(base_ctx, sessions, ex(**GOA)) as c:
         events = await say(c, "Goa from Lucknow 15-18 Jan, 2 adults, 90k")
-        nodes = [d["node"] for e, d in events if e == "progress"]
+        progress = [d for e, d in events if e == "progress"]
+        started = [d["node"] for d in progress if d["state"] == "started"]
+        nodes = [d["node"] for d in progress if d["state"] == "done"]
+        assert sorted(started) == sorted(nodes), "every finished step was announced when it started"
+        # the parallel searches are all running before any of them finishes
+        first_done = next(i for i, d in enumerate(progress)
+                          if d["state"] == "done" and d["node"] == "outbound")
+        assert {"outbound", "return", "stay", "weather"} <= {
+            d["node"] for d in progress[:first_done] if d["state"] == "started"}
         assert nodes[:2] == ["load_profile", "intake"]
         assert {"outbound", "return", "stay", "weather", "optimize", "present"} <= set(nodes)
         assert nodes.index("optimize") > max(nodes.index(n) for n in ("outbound", "return", "stay"))

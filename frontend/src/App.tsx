@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, disrupt, getHealth, getThread, sendMessage, type Progress, type Turn, type Usage } from "./api";
+import { StepPlayer, type Step } from "./pacer";
 import { Bookings } from "./components/Bookings";
 import { Budget } from "./components/Budget";
 import { Chat, type Message } from "./components/Chat";
@@ -51,7 +52,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>(() => savedMessages(thread));
   const [turn, setTurn] = useState<Turn | null>(null);
   const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState<Progress[]>([]);
+  const [live, setLive] = useState<Step[]>([]);
   const [tab, setTab] = useState<Tab>("itinerary");
   const [demo, setDemo] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -101,11 +102,16 @@ export default function App() {
     setBusy(true);
     setLive([]);
     const steps: Progress[] = [];
+    const player = new StepPlayer(setLive);
     try {
       const t = await sendMessage(text, thread, userId(), {
         onThread: setThread,
-        onProgress: (p) => { steps.push(p); setLive([...steps]); },
+        onProgress: (p) => {
+          if ((p.state ?? "done") === "done") steps.push(p);
+          player.push(p);
+        },
       });
+      await player.drained();  // let the steps play out before the answer appears
       setTurn(t);
       const usage = t.usage?.calls !== undefined ? (t.usage as Usage) : undefined;
       setMessages((m) => [
@@ -117,6 +123,7 @@ export default function App() {
       if (t.changes.length) setTab("itinerary");
       if (t.status === "booked" && turn?.status !== "booked") setTab("bookings");
     } catch (e) {
+      player.stop();
       setMessages((m) => [...m, { role: "system", text: `⚠️ ${e instanceof Error ? e.message : "Request failed"}` }]);
     } finally {
       setBusy(false);
@@ -128,8 +135,10 @@ export default function App() {
     if (!thread) return;
     setBusy(true);
     setMessages((m) => [...m, { role: "system", text: `Simulated supplier event: ${kind.replace(/_/g, " ")} (${component})` }]);
+    setLive([{ node: "disrupt", label: "Assessing the disruption", events: [], done: false }]);
     try {
-      const t = await disrupt(thread, kind, component, delay);
+      const [t] = await Promise.all([disrupt(thread, kind, component, delay),
+                                     new Promise((r) => setTimeout(r, 1200))]);
       setTurn(t);
       setMessages((m) => [...m, { role: "assistant", text: forChat(t) }]);
     } catch (e) {

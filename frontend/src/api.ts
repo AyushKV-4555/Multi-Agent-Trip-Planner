@@ -151,7 +151,8 @@ export interface Turn {
 /** Language-model work behind one turn (live_calls = calls that reached the model). */
 export interface Usage { calls: number; live_calls: number; tokens: number; llm_ms: number; failed: number }
 
-export interface Progress { node: string; label: string; events: string[] }
+/** A graph step starting or finishing; parallel searches start together. */
+export interface Progress { node: string; label: string; state?: "started" | "done"; events: string[] }
 
 export interface TripStatus {
   trip_id: string;

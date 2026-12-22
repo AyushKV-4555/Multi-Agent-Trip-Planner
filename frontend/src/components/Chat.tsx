@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Pending, Progress, Usage } from "../api";
+import { stepDetail, type Step } from "../pacer";
 
 export interface Message {
   role: "user" | "assistant" | "system";
@@ -26,7 +27,7 @@ const EXAMPLES = [
 interface Props {
   messages: Message[];
   busy: boolean;
-  live: Progress[];
+  live: Step[];
   pending: Pending | null;
   awaitingApproval: boolean;
   onSend: (text: string) => void;
@@ -76,16 +77,23 @@ export function Chat({ messages, busy, live, pending, awaitingApproval, onSend }
         {busy && (
           <div className="max-w-[90%] rounded-2xl rounded-tl-sm border border-stone-200 bg-white px-4 py-3 text-sm">
             <ol className="space-y-1">
-              {live.map((p, i) => (
+              {live.map((s, i) => s.done ? (
                 <li key={i} className="flex gap-2 text-stone-600">
-                  <span className="text-teal-600">✓</span>
-                  <span>{p.label}{p.events.length > 0 && <span className="text-stone-400"> · {p.events.join(" · ")}</span>}</span>
+                  <span className="w-3.5 shrink-0 text-center text-teal-600">✓</span>
+                  <span>{s.label}{stepDetail(s.node, s.events) && <span className="text-stone-400"> · {stepDetail(s.node, s.events)}</span>}</span>
+                </li>
+              ) : (
+                <li key={i} className="flex items-center gap-2 text-stone-800">
+                  <span className="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" />
+                  <span>{s.label}…</span>
                 </li>
               ))}
-              <li className="flex items-center gap-2 text-stone-500">
-                <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-teal-600" />
-                {live.length ? "Working…" : "Reading your message…"}
-              </li>
+              {!live.some((s) => !s.done) && (
+                <li className="flex items-center gap-2 text-stone-500">
+                  <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-teal-600" />
+                  {live.length ? "Working…" : "Reading your message…"}
+                </li>
+              )}
             </ol>
           </div>
         )}

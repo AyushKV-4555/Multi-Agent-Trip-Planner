@@ -31,7 +31,7 @@ import logging
 import operator
 import uuid
 from collections.abc import AsyncIterator
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
@@ -135,9 +135,11 @@ class PlannerState(TypedDict, total=False):
 
 
 class Progress(BaseModel):
-    """One finished graph step, streamed while a turn runs."""
+    """A graph step starting or finishing, streamed while a turn runs. Start events let the UI
+    show what is running right now (parallel searches start together); events come on finish."""
     node: str
     label: str
+    state: Literal["started", "done"] = "done"
     events: list[str] = Field(default_factory=list)
 
 
@@ -806,12 +808,20 @@ class TripPlanner:
         return config
 
     async def _stream(self, payload: Any, config: RunnableConfig) -> AsyncIterator["Progress"]:
-        async for update in self.graph.astream(payload, config, stream_mode="updates"):
-            for node, values in update.items():
-                if node.startswith("__"):  # __interrupt__: the turn ends waiting for the traveller
-                    continue
-                events = (values or {}).get("events") or [] if isinstance(values, dict) else []
-                yield Progress(node=node, label=NODE_LABELS.get(node, node), events=events)
+        # "tasks" mode reports each node when it starts and when it finishes (with its update).
+        async for task in self.graph.astream(payload, config, stream_mode="tasks"):
+            node = task["name"]
+            if node.startswith("__"):
+                continue
+            label = NODE_LABELS.get(node, node)
+            if "result" not in task:
+                yield Progress(node=node, label=label, state="started")
+                continue
+            if task.get("error"):  # the run raises it; nothing to report as done
+                continue
+            result = task["result"]
+            events = result.get("events") or [] if isinstance(result, dict) else []
+            yield Progress(node=node, label=label, events=events)
 
     async def _result(self, thread_id: str, config: RunnableConfig) -> TurnResult:
         state = (await self.graph.aget_state(config)).values

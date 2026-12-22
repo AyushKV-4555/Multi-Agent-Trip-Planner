@@ -20,8 +20,9 @@ docker compose up --build       # → http://localhost:8000
 ```
 
 The first start migrates the database, generates the dataset and indexes the travel guides
-(about 2 minutes). Later starts reuse them. A [demo script](docs/DEMO.md) walks through every
-feature in 10 minutes, and the [eval report](docs/EVALS.md) shows how well it works.
+(about 2 minutes). Later starts reuse them. [What it can do](docs/CAPABILITIES.md) lists every
+situation it handles, a [demo script](docs/DEMO.md) walks through every feature in 10 minutes,
+and the [eval report](docs/EVALS.md) shows how well it works.
 
 ## Architecture
 
@@ -146,7 +147,9 @@ the right in four tabs:
   controls to inject faults or simulate supplier events.
 
 Options the planner offers become buttons, "Approve & book" appears when a plan is waiting, and
-progress streams live while the agents work. The conversation id lives in the URL, so a reload
+progress streams live while the agents work. Each step is announced when it starts (the
+parallel searches show as running together), and the UI paces the display so every step stays
+readable, about a second for the searches. The server still works at full speed. The conversation id lives in the URL, so a reload
 or a shared link resumes it from the server.
 
 **API** (`backend/app/api/`):
