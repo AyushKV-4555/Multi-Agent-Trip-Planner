@@ -11,6 +11,8 @@ class ChoiceOption(BaseModel):
     description: str = ""
     patch: dict[str, Any] = Field(default_factory=dict,
                                   description="TripRequest fields to set if chosen")
+    action: str | None = Field(default=None, description="Graph action instead of a patch, e.g. "
+                               "accept_price, replan, confirm_cancel, keep, rebook:2, cancel_trip")
 
 
 class PendingKind(StrEnum):

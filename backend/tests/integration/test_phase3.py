@@ -82,11 +82,12 @@ async def test_question_while_awaiting_approval_then_approve(base_ctx):
     assert r2.awaiting_approval, "a question must not lose the pending approval"
 
     r3 = await p.chat("looks good, approve", r1.thread_id, user_id="u-approve")
-    assert r3.status == "approved" and not r3.awaiting_approval
+    # Approval books straight away (phase 4); the booking itself is tested in test_phase4.
+    assert r3.status == "booked" and not r3.awaiting_approval
     assert r1.trip_id in r3.reply
 
     trip = await base_ctx.trips.by_thread(r1.thread_id)
-    assert trip.status == "approved" and trip.approved_version == r1.plan.version
+    assert trip.status == "booked" and trip.approved_version == r1.plan.version
     saved = await base_ctx.trips.plan(trip.id, trip.approved_version)
     assert saved == r1.plan  # stored JSON rebuilds the exact plan
 
@@ -177,7 +178,7 @@ def test_conversation_survives_restart(engine, base_ctx):
             async with open_checkpointer(settings, STATE_TYPES, database_url=url) as saver:
                 p2 = planner_with(ctx, scripted(ex(intent="approve")), checkpointer=saver)
                 r2 = await p2.chat("approve", r1.thread_id)
-                assert r2.status == "approved" and r2.plan == r1.plan
+                assert r2.status == "booked" and r2.plan == r1.plan and r2.bookings
         finally:
             await eng.dispose()
 

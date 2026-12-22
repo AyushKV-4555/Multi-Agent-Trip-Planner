@@ -5,9 +5,10 @@ request, such as *"4 days in Goa from Lucknow in January, 2 people, under ₹40k
 It handles the messy cases: no direct flight, sold-out dates, hill towns with no airport, monsoon
 weather, budget trade-offs, and changes after booking.
 
-> **Status: phase 3 of 7 complete.** The planner works end to end from the CLI: conversation,
+> **Status: phase 4 of 7 complete.** The planner works end to end from the CLI: conversation,
 > parallel search, optimisation, itinerary, validation, self-correction, grounded travel advice,
-> approval, partial re-planning and memory. Conversations survive restarts. The API and UI come in phase 5.
+> approval, partial re-planning and memory, then booking with rollback, cancellations with
+> policy refunds, and rebooking after disruptions. The API and UI come in phase 5.
 > The original sequential prototype is kept in [`legacy/`](legacy/) for comparison.
 
 ## Roadmap
@@ -17,10 +18,67 @@ weather, budget trade-offs, and changes after booking.
 | 1. Foundation | Domain models, provider interfaces, synthetic inventory, pricing engine, weather, tests | ✅ |
 | 2. Core planning | Intake (follow-up questions), supervisor, transport/stay agents, budget optimizer, validator + replan loop, itinerary | ✅ |
 | 3. Grounding & conversation | RAG knowledge base (pgvector), checkpointer, human approval, partial re-planning, memory | ✅ |
-| 4. Booking | Saga booking with undo, price drift, cancellation/refunds, disruption rebooking | |
+| 4. Booking | Saga booking with undo, price drift, cancellation/refunds, disruption rebooking | ✅ |
 | 5. API & UI | FastAPI + SSE streaming, React UI with map, timeline, budget, plan diffs | |
 | 6. Quality | Guardrails, scenario tests, eval suite, Langfuse tracing, CI | |
 | 7. Ship | Docker Compose for everything, demo | |
+
+## Phase 4: booking, cancellations and disruptions
+
+Approving a plan books it. Suppliers and the payment provider are mocks behind real interfaces
+(`booking/gateway.py`): a Cleartrip/IRCTC/hotel-channel adapter would implement the same
+`requote / hold / confirm / release / cancel` and `charge / refund` calls.
+
+**Saga booking** (`booking/service.py`). A trip spans several suppliers with no shared
+transaction, so every step has an undo:
+
+| Step | If it fails |
+|---|---|
+| 1. Re-price everything | Nothing to undo. A rise of more than max(₹500, 2%) needs the traveller's consent; a sold-out item stops the booking |
+| 2. Hold each item | Release the holds already taken |
+| 3. Charge once for everything | Release all holds |
+| 4. Confirm each hold | Void tickets already issued, release the rest, refund the payment |
+
+- **Crash safety.** Intent is written before each supplier call, and every step and undo goes to
+  an audit trail (`booking_events`).
+- **Idempotency keys** (`trip:version:component`, `trip:version` for the payment): a retry after
+  a timeout books and charges nothing twice. A retry after a rolled-back failure gets a new
+  payment attempt, so it never reuses a refunded payment.
+- **Refunds** go back against the payment that bought the item.
+
+**Decisions stay with the traveller.** A price rise, a sold-out hotel or a failed step comes
+back as numbered options: book at the new total, find alternatives to just the item that
+changed (everything else stays pinned), retry, or leave it. Options carry an `action`, and the
+graph executes it. "1", "yes" and "approve" are checked in code after the model, so a short
+reply can't be misread.
+
+**Cancellation.** "Cancel the hotel" or "cancel my trip" first shows what each policy refunds,
+for example *"₹180 fee until 48h, 25% deducted until 12h…"*, and cancels only after a yes.
+Suppliers that fail to cancel are reported; nothing is refunded for them.
+
+**Disruptions** (`booking/disruptions.py`, `TripPlanner.notify`). Supplier events enter the
+graph through their own route:
+
+| Event | What happens |
+|---|---|
+| Delay | No question asked: the journey is shifted, the itinerary rebuilt, plus warnings (late check-in, connections, airline delay rights) |
+| Flight/train cancelled, waitlist not confirmed | Full refund. Up to 3 replacements with confirmed seats that still fit the trip, each priced after the refund, plus "just refund it" and "cancel the trip" |
+| Hotel overbooked | Comparable hotels nearby, same star rating or better |
+
+A rebooking buys the new ticket before cancelling the old one, so the traveller is never left
+with neither. It produces a new plan version with a "what changed" summary.
+
+**Fault injection** makes every path reproducible in tests and demos. Price rules persist (the
+market); other faults fire once, like real transient errors.
+
+```bash
+python -m app.cli plan "Goa from Lucknow 15-18 Jan, 2 adults, 90k" -a "approve" -a "1" \
+    --fault "price:stay=+12%"            # also: payment=declined, requote:stay=sold_out,
+                                         # hold:return=error, confirm:stay=error, cancel=error
+python -m app.cli disrupt --thread <id> cancelled outbound      # then: plan "1" --thread <id>
+python -m app.cli disrupt --thread <id> delayed return --delay 150
+python -m app.cli trip-status --thread <id>                     # bookings, payments, audit trail
+```
 
 ## Phase 3: grounding and conversation
 
@@ -44,8 +102,8 @@ locally (`BAAI/bge-small-en-v1.5` via ONNX, no API key) and stored in pgvector.
 
 **Approval step.** After presenting a valid plan, the graph pauses with LangGraph's
 `interrupt()`. The next message resumes the run: an approval saves the trip; a question gets an
-answer and the plan stays pending; a change triggers a re-plan. Booking (phase 4) happens only
-after approval.
+answer and the plan stays pending; a change triggers a re-plan. Nothing is booked or charged
+before approval.
 
 **Partial re-planning** (`graph/changes.py`). A change re-runs only what it affects:
 

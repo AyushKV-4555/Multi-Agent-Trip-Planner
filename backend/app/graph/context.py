@@ -11,6 +11,10 @@ from app.agents.presenter import Presenter
 from app.agents.replanner import Replanner
 from app.agents.stay import StayAgent
 from app.agents.transport import TransportAgent
+from app.booking.disruptions import DisruptionHandler
+from app.booking.gateway import FaultInjector, MockPaymentGateway, MockSupplierGateway
+from app.booking.repository import BookingRepository
+from app.booking.service import BookingService
 from app.config import Settings
 from app.db.repositories import ProfileRepository, TripRepository
 from app.knowledge.embeddings import Embedder, make_embedder
@@ -37,6 +41,9 @@ class PlannerContext:
     kb: KnowledgeBase
     trips: TripRepository
     profiles: ProfileRepository
+    booking: BookingService
+    disruptions: DisruptionHandler
+    faults: FaultInjector
     narrate: bool = True   # LLM summary on top of the deterministic plan
     tips: bool = True      # grounded local tips from the knowledge base
 
@@ -65,9 +72,15 @@ async def build_context(settings: Settings, sessions: async_sessionmaker[AsyncSe
     embedder = embedder or make_embedder(settings)
     kb = KnowledgeBase(sessions, embedder, settings.kb_min_similarity)
     transport = TransportAgent(providers)
+    stay = StayAgent(providers)
+    faults = FaultInjector.parse([f for f in settings.booking_faults.split(",") if f.strip()])
+    booking = BookingService(MockSupplierGateway(providers, faults),
+                             MockPaymentGateway(sessions, faults), BookingRepository(sessions), clock)
     return PlannerContext(
         settings=settings, providers=providers, attractions=attractions, llm=llm, clock=clock,
         intake=IntakeAgent(llm, providers.places), transport=transport,
-        stay=StayAgent(providers), replanner=Replanner(llm, transport, clock),
+        stay=stay, replanner=Replanner(llm, transport, clock),
         presenter=Presenter(llm, providers.places), advisor=Advisor(llm, kb), kb=kb,
-        trips=TripRepository(sessions), profiles=ProfileRepository(sessions), narrate=narrate)
+        trips=TripRepository(sessions), profiles=ProfileRepository(sessions),
+        booking=booking, disruptions=DisruptionHandler(transport, stay), faults=faults,
+        narrate=narrate)

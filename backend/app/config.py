@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     embedding_cache_dir: Path = Path.home() / ".cache" / "tripplanner" / "fastembed"
     kb_min_similarity: float = 0.55  # below this a vector hit doesn't count as an answer
 
+    # Booking. Comma-separated fault rules for the mock suppliers, e.g.
+    # BOOKING_FAULTS="price:outbound=+15%,payment=declined" (see app/booking/gateway.py).
+    booking_faults: str = ""
+
     # Synthetic data
     data_seed: int = 42
 

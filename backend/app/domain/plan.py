@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.domain.common import INR, DomainModel, TransportMode
 from app.domain.guide import GuideTip
+from app.domain.policies import CancellationPolicy
 from app.domain.stay import HotelSummary, RoomOffer
 from app.domain.trip import TripRequest
 from app.domain.weather import DailyWeather
@@ -34,6 +35,21 @@ class Leg(DomainModel):
         return int((self.arrival - self.departure).total_seconds() // 60)
 
 
+class BookingRef(DomainModel):
+    """How to re-price and book a journey's ticket with its supplier (taxi legs are paid locally)."""
+
+    kind: Literal["flight", "train", "bus"]
+    offer_id: str
+    origin: str = Field(description="Airport/station code or city id, as the supplier searches")
+    destination: str
+    date: dt.date
+    passengers: int
+    option: str = Field(description="Fare type (saver/flexi), train class or bus type")
+    price: INR = Field(description="Ticket price for all passengers when planned")
+    starts_at: dt.datetime
+    policy: CancellationPolicy
+
+
 class Journey(DomainModel):
     id: str
     direction: Literal["outbound", "return"]
@@ -43,6 +59,7 @@ class Journey(DomainModel):
     risk_flags: tuple[str, ...] = ()
     score: float = Field(default=0, description="0-100, higher is better for this traveller")
     summary: str = ""
+    booking_ref: BookingRef | None = None
 
     @computed_field
     @property

@@ -8,8 +8,13 @@ def _sights(plan: TripPlan) -> list[str]:
 
 
 def _journey(label: str, old: Journey | None, new: Journey | None) -> str | None:
-    if old is None or new is None or old.id == new.id:
+    if old is None or new is None:
         return None
+    if old.id == new.id:
+        if old.arrival == new.arrival:
+            return None
+        return (f"{label}: same booking, new times: arrives {new.arrival:%a %d %b %H:%M} "
+                f"(was {old.arrival:%H:%M})")
     return (f"{label}: {old.summary.split(' (')[0]} ({old.departure:%d %b %H:%M}) → "
             f"{new.summary.split(' (')[0]} ({new.departure:%d %b %H:%M})")
 

@@ -313,7 +313,7 @@ class TripRow(Base):
     id: Mapped[str] = mapped_column(String(12), primary_key=True, comment="e.g. TRP-7K2Q9M")
     thread_id: Mapped[str] = mapped_column(String(64), unique=True)
     user_id: Mapped[str | None] = mapped_column(String(64), index=True)
-    status: Mapped[str] = mapped_column(String(20), comment="draft | approved")
+    status: Mapped[str] = mapped_column(String(20), comment="draft | approved | booked | cancelled")
     current_version: Mapped[int] = mapped_column(Integer)
     approved_version: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -347,3 +347,57 @@ class UserProfileRow(Base):
     trips_approved: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                     onupdate=func.now())
+
+
+# --------------------------------------------------------------------- booking
+
+
+class BookingRow(Base):
+    """One supplier reservation (a ticket or a hotel stay) within a trip."""
+
+    __tablename__ = "bookings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
+    plan_version: Mapped[int] = mapped_column(Integer)
+    component: Mapped[str] = mapped_column(String(10), comment="outbound | return | stay")
+    kind: Mapped[str] = mapped_column(String(10))
+    supplier_ref: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text)
+    amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12))
+    pnr: Mapped[str | None] = mapped_column(String(20))
+    hold_id: Mapped[str | None] = mapped_column(String(40))
+    payment_id: Mapped[str | None] = mapped_column(String(24), comment="Payment that funded it")
+    ticket_status: Mapped[str | None] = mapped_column(String(20))
+    starts_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    policy: Mapped[dict] = mapped_column(JSONB)
+    refunded: Mapped[int] = mapped_column(Integer, default=0)
+    idempotency_key: Mapped[str] = mapped_column(String(120), unique=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())
+
+
+class PaymentRow(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(120), unique=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    refunded: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), comment="captured | partially_refunded | refunded")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BookingEventRow(Base):
+    """Append-only audit trail: every saga step, compensation, refund and disruption."""
+
+    __tablename__ = "booking_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
+    at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    type: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[dict] = mapped_column(JSONB)

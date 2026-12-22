@@ -34,6 +34,7 @@ class Intent(StrEnum):
     PLAN_TRIP = "plan_trip"          # new trip or adding details to the one being planned
     QUESTION = "question"            # asks about the destination/travel, changes nothing
     APPROVE = "approve"              # accepts the proposed plan
+    CANCEL = "cancel"                # cancel the booked trip or part of it
     GREETING = "greeting"
     OFF_TOPIC = "off_topic"          # not about domestic trip planning
 
@@ -45,6 +46,12 @@ class Adjustment(StrEnum):
     DIFFERENT_HOTEL = "different_hotel"
     CHEAPER_TRANSPORT = "cheaper_transport"
     FASTER_TRANSPORT = "faster_transport"
+
+
+class CancelPart(StrEnum):
+    OUTBOUND = "outbound"
+    RETURN = "return"
+    STAY = "stay"
 
 
 class TripDetailsExtraction(BaseModel):
@@ -83,8 +90,11 @@ class TripDetailsExtraction(BaseModel):
 
     adjustments: list[Adjustment] | None = Field(
         None, description="Only for changes to the proposed plan, e.g. 'a cheaper hotel'")
+    cancel_parts: list[CancelPart] | None = Field(
+        None, description="With intent=cancel: which bookings; null or empty = the whole trip")
 
-    @field_validator("interests", "preferred_modes", "avoid_modes", "hotel_area_tags", "adjustments")
+    @field_validator("interests", "preferred_modes", "avoid_modes", "hotel_area_tags", "adjustments",
+                     "cancel_parts")
     @classmethod
     def _none_to_empty(cls, v):
         return v or []
@@ -95,6 +105,8 @@ class IntakeStatus(StrEnum):
     CLARIFY = "clarify"
     QUESTION = "question"
     APPROVE = "approve"
+    CANCEL = "cancel"
+    ACTION = "action"      # picked an option that maps to a graph action (see ChoiceOption.action)
     GREETING = "greeting"
     OFF_TOPIC = "off_topic"
 
@@ -108,6 +120,8 @@ class IntakeResult(BaseModel):
     changed_fields: list[str] = Field(default_factory=list)
     adjustments: list[Adjustment] = Field(default_factory=list)
     question_city_ids: list[str] = Field(default_factory=list)
+    action: str | None = None
+    cancel_parts: list[str] = Field(default_factory=list)
 
 
 SYSTEM_PROMPT = """You extract trip-planning details for a domestic India trip planner.
@@ -124,14 +138,17 @@ Rules:
 - "4 days" -> duration_days=4. "3 nights" -> nights=3.
 - Money is INR: "40k" = 40000, "1.5 lakh" = 150000. Per-person amounts go in budget_per_person.
 - If the user answers an offered option ("option 2", "the cheaper one", "go with the 16th"),
-  set selected_option to its number.
+  set selected_option to its number. A plain "yes"/"confirm"/"go ahead" to a yes/no question
+  picks option 1; "no"/"keep it" picks the option that keeps things as they are.
 - Relative changes to a proposed plan go in adjustments: "cheaper hotel" -> cheaper_hotel,
   "nicer/better hotel" -> better_hotel, "another hotel" -> different_hotel,
   "cheaper flights/travel" -> cheaper_transport, "faster/shorter journey" -> faster_transport.
 - intent: plan_trip for giving or changing trip details; question for a question about the
   destination or travel that changes nothing ("is it safe?", "do I need a permit?", "what to
   eat?"); approve only if a plan was proposed and the user accepts it ("looks good", "book it",
-  "go ahead"); greeting for pure hello/thanks; off_topic for anything unrelated to travel in India."""
+  "go ahead"); cancel to cancel a booked trip or part of it ("cancel my trip", "cancel the
+  hotel" -> cancel_parts=[stay], "cancel the return train" -> [return]); greeting for pure
+  hello/thanks; off_topic for anything unrelated to travel in India."""
 
 
 def _known_summary(r: TripRequest, travellers_confirmed: bool) -> str:
@@ -151,6 +168,24 @@ def _pending_text(p: PendingQuestion | None) -> str:
 
 
 _YEAR = re.compile(r"\b20\d{2}\b")
+# Short replies the model sometimes misreads as "plan_trip, nothing extracted". Checked in code
+# after the model, so a plain "approve" or "2" can never be lost.
+_YES = re.compile(r"^\s*(yes|yep|yeah|sure|ok(ay)?|confirm(ed)?|go ahead|do it|approved?|book( it)?|"
+                  r"looks good|try again|retry)[\s.!]*$", re.I)
+_NUMBER = re.compile(r"^\s*(?:option\s*)?#?(\d)[\s.!]*$", re.I)
+
+
+def correct_short_reply(ex: "TripDetailsExtraction", text: str, pending: PendingQuestion | None,
+                        has_plan: bool) -> "TripDetailsExtraction":
+    options = pending.options if pending else []
+    if options and ex.selected_option is None and (m := _NUMBER.match(text)):
+        return ex.model_copy(update={"selected_option": int(m.group(1))})
+    if ex.intent in (Intent.PLAN_TRIP, Intent.GREETING) and not _has_details(ex) and _YES.match(text):
+        if any(o.action for o in options):
+            return ex.model_copy(update={"selected_option": 1})
+        if has_plan and not options:
+            return ex.model_copy(update={"intent": Intent.APPROVE})
+    return ex
 
 
 def repair_year(date: dt.date | None, user_text: str, today: dt.date) -> dt.date | None:
@@ -186,7 +221,25 @@ class IntakeAgent:
                                 travellers_confirmed=travellers_confirmed, pending=pending,
                                 reply="Sorry, I couldn't process that. Could you rephrase your "
                                       "trip details?")
+        ex = correct_short_reply(ex, user_text, pending, has_plan)
 
+        # An option that stands for an action (accept a new price, confirm a cancellation, pick a
+        # replacement train...) is resolved here; the graph carries it out.
+        actions = [o.action for o in pending.options] if pending else []
+        if any(actions):
+            idx = (ex.selected_option or 0) - 1
+            if not 0 <= idx < len(actions) and ex.intent is Intent.APPROVE:
+                idx = 0  # "go ahead" to an action question = the first (affirmative) option
+            if 0 <= idx < len(actions) and actions[idx]:
+                return IntakeResult(status=IntakeStatus.ACTION, request=request,
+                                    travellers_confirmed=travellers_confirmed, pending=pending,
+                                    action=actions[idx])
+        if ex.intent is Intent.CANCEL:
+            return IntakeResult(status=IntakeStatus.CANCEL, request=request,
+                                travellers_confirmed=travellers_confirmed, pending=pending,
+                                # every part named = the whole trip
+                                cancel_parts=[] if set(ex.cancel_parts) == set(CancelPart)
+                                else [p.value for p in ex.cancel_parts])
         if ex.intent is Intent.GREETING and not _has_details(ex):
             return IntakeResult(status=IntakeStatus.GREETING, request=request,
                                 travellers_confirmed=travellers_confirmed, pending=pending,

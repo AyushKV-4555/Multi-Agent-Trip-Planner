@@ -1,8 +1,11 @@
 """The planner graph: one conversation turn per invocation, state kept by the checkpointer.
 
-  load_profile ─► intake ─┬─► respond ───────────────────► END, or back to await_approval
+  START ─┬─► disrupt (supplier event: delay / cancellation / overbooking) ─► respond
+         └─► load_profile ─► intake ─┬─► respond ─────────────► END, or back to await_approval
                           ├─► advise (RAG answer) ─► respond
-                          ├─► finalize (approve: save trip, learn preferences) ─► END
+                          ├─► finalize (approve) ─► book (saga) ─► respond
+                          ├─► cancel (refund quote, asks to confirm) ─► respond
+                          ├─► action (an option the traveller picked) ─► book / prepare / respond
                           └─► prepare ─┬─► outbound ─┐
                                        ├─► return ───┤
                                        ├─► stay ─────┼─► optimize ─► itinerary ─► validate
@@ -16,7 +19,10 @@
 * The five branches run in parallel and join at `optimize`; each runs only if marked dirty.
 * A change to an existing plan re-runs only what it affects and pins the rest (graph/changes.py).
 * `await_approval` pauses the run with `interrupt()`. The next message resumes it: approval,
-  a question, or a change. Phase 4 books only after this approval.
+  a question, or a change. Nothing is booked or charged before this approval.
+* Booking and cancellation outcomes that need a decision come back as options whose `action`
+  the `action` node executes (accept a new price, retry, re-plan around a sold-out item,
+  confirm a cancellation, take a replacement train...).
 * `replan` is bounded by settings.max_replans; afterwards the traveller gets options.
 """
 
@@ -38,6 +44,18 @@ from app.agents.presenter import render_question
 from app.agents.replanner import ACTION_LABEL, RecoveryAction, Relaxations
 from app.agents.stay import StayOutcome
 from app.agents.transport import TransportOutcome
+from app.booking.disruptions import Assessment
+from app.booking.render import (
+    booking_question,
+    cancel_question,
+    disruption_question,
+    render_assessment,
+    render_booking,
+    render_items,
+    render_refund,
+)
+from app.booking.service import journey_bookable, stay_bookable
+from app.domain.booking import BookingItem, BookingOutcomeKind, Disruption, DisruptionKind
 from app.domain.common import Coordinates
 from app.domain.guide import GuideTip
 from app.domain.plan import Issue, IssueCode, Severity, TripPlan
@@ -98,9 +116,16 @@ class PlannerState(TypedDict, total=False):
     # lifecycle
     presented: TripPlan | None  # last plan shown to the traveller
     trip_id: str | None
-    status: str                 # draft | approved
+    status: str                 # draft | approved | booked | cancelled
     awaiting_approval: bool
     next_step: str
+    # booking
+    bookings: list[BookingItem]
+    action: str | None
+    accept_total: int | None
+    cancel_parts: list[str]
+    event: Disruption | None
+    disruption: Assessment | None
 
 
 class TurnResult(BaseModel):
@@ -111,6 +136,7 @@ class TurnResult(BaseModel):
     trip_id: str | None = None
     status: str = "draft"
     awaiting_approval: bool = False
+    bookings: list[BookingItem] = Field(default_factory=list)
     events: list[str] = Field(default_factory=list)
 
 
@@ -161,6 +187,15 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
 
         if res.status is IntakeStatus.QUESTION:
             return {**update, "next_step": "advise", "question_cities": res.question_city_ids}
+        if res.status is IntakeStatus.ACTION:
+            return {**update, "next_step": "action", "action": res.action, "pending": None}
+        if res.status is IntakeStatus.CANCEL:
+            return {**update, "next_step": "cancel", "cancel_parts": res.cancel_parts}
+        status = state.get("status")
+        if status in ("booked", "cancelled") and res.status in (IntakeStatus.APPROVE, IntakeStatus.READY):
+            reply = (BOOKED_NOTE if status == "booked" else
+                     "This trip was cancelled. Start a new conversation to plan another one.")
+            return {**update, "request": state.get("request"), "reply": reply, "next_step": "respond"}
         if res.status is IntakeStatus.APPROVE:
             return {**update, "next_step": "finalize"}
         if res.status is not IntakeStatus.READY:
@@ -208,10 +243,166 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         if state.get("user_id"):
             await ctx.profiles.learn_from(state["user_id"], plan.request)
             learned = " I'll remember your preferences for next time."
-        reply = (f"✅ Approved. Your trip **{trip.id}** (plan v{plan.version}, ₹{plan.costs.total:,}) "
-                 f"is saved.{learned} Booking comes next; prices can change until then.")
-        return {"reply": reply, "status": "approved", "awaiting_approval": False,
-                "history": [("assistant", reply)], "events": [f"approved {trip.id} v{plan.version}"]}
+        reply = f"✅ Approved plan v{plan.version} of trip **{trip.id}**.{learned}"
+        return {"reply": reply, "status": "approved", "awaiting_approval": False, "trip_id": trip.id,
+                "accept_total": None, "next_step": "book",
+                "events": [f"approved {trip.id} v{plan.version}"]}
+
+    # ----------------------------------------------------------------- booking
+
+    async def book(state: PlannerState) -> dict:
+        """Run the booking saga for the approved plan."""
+        plan, trip_id = state["presented"], state["trip_id"]
+        outcome = await ctx.booking.book(trip_id, plan, accept_total=state.get("accept_total"))
+        question = booking_question(outcome)
+        text = render_booking(trip_id, outcome, plan)
+        if question:
+            text += "\n\n" + render_question(question)
+        lead = state.get("reply") if state.get("next_step") == "book" and state.get("reply") else ""
+        update = {"reply": f"{lead}\n\n{text}" if lead else text, "pending": question,
+                  "accept_total": None, "next_step": "respond",
+                  "events": [f"booking: {outcome.kind.value}"
+                             + (f" at {outcome.failed_step}" if outcome.failed_step else "")]}
+        if outcome.kind is BookingOutcomeKind.CONFIRMED:
+            update |= {"status": "booked", "bookings": outcome.items}
+        return update
+
+    async def cancel(state: PlannerState) -> dict:
+        """Show what a cancellation refunds under each policy and ask to confirm."""
+        if state.get("status") != "booked":
+            reply = ("Nothing has been booked yet, so there's nothing to cancel."
+                     if state.get("status") != "cancelled" else "This trip is already cancelled.")
+            return {"reply": reply, "pending": None, "next_step": "respond"}
+        parts = state.get("cancel_parts") or []
+        quote = await ctx.booking.refund_quote(state["trip_id"], set(parts) or None)
+        if not quote.lines:
+            return {"reply": "There's no active booking for that.", "next_step": "respond"}
+        q = cancel_question(parts)
+        return {"reply": render_refund(quote) + "\n\n" + render_question(q), "pending": q,
+                "next_step": "respond", "events": [f"refund quote: ₹{quote.total_refund:,}"]}
+
+    async def action(state: PlannerState, config: RunnableConfig) -> dict:
+        name, _, arg = (state.get("action") or "").partition(":")
+        trip_id, plan = state.get("trip_id"), state.get("presented")
+        done = {"action": None, "next_step": "respond"}
+        if name == "accept_price":
+            return {**done, "accept_total": int(arg), "next_step": "book", "reply": None}
+        if name == "retry":
+            return {**done, "next_step": "book", "reply": None}
+        if name == "keep":
+            return {**done, "pending": None, "disruption": None,
+                    "reply": "Okay, I've left everything as it is."}
+        if name == "replan":
+            comps = [c for c in arg.split(",") if c] or ["outbound", "return", "stay"]
+            relax = Relaxations()
+            exclude = [j.id for c, j in (("outbound", plan.outbound), ("return", plan.return_journey))
+                       if c in comps and j is not None]
+            relax.transport.exclude_ids = exclude
+            if "stay" in comps and plan.stay:
+                relax.stay.exclude_hotel_ids = [plan.stay.hotel.id]
+            note = "I replaced the " + " and ".join(comps) + " you couldn't book as planned."
+            return {**done, "relax": relax, "dirty": comps, "pins": pins_for(plan, set(comps), []),
+                    "replans": 0, "adjustments": [note], "activity_cost": None, "pending": None,
+                    "awaiting_approval": False, "next_step": "prepare",
+                    "events": [f"action: re-plan {', '.join(comps)}"]}
+        if name == "confirm_cancel":
+            parts = set(state.get("cancel_parts") or []) or None
+            return {**done, **await _cancel(state, parts, set())}
+        a: Assessment | None = state.get("disruption")
+        if name == "refund_only" and a:
+            return {**done, **await _cancel(state, {a.disruption.component}, {a.disruption.component})}
+        if name == "cancel_trip" and a:
+            return {**done, **await _cancel(state, None, {a.disruption.component})}
+        if name == "rebook" and a:
+            opt = a.options[int(arg)]
+            comp = a.disruption.component
+            new = journey_bookable(comp, opt.journey) if opt.journey else stay_bookable(opt.stay)
+            outcome = await ctx.booking.rebook(trip_id, plan.version + 1, new, plan.request)
+            if outcome.kind is not BookingOutcomeKind.CONFIRMED:
+                q = disruption_question(a)
+                why = outcome.message or "the supplier couldn't confirm it"
+                undo = f" ({'; '.join(outcome.compensations)})" if outcome.compensations else ""
+                return {**done, "pending": q, "events": [f"rebook failed: {why}"],
+                        "reply": f"❌ I couldn't book that one: {why}{undo}. Pick another option:\n\n"
+                                 + render_question(q)}
+            key = {"outbound": "outbound", "return": "return_journey", "stay": "stay"}[comp]
+            new_plan = rebuilt(plan, state, **{key: opt.journey or opt.stay})
+            reply = ("✅ Rebooked.\n\n" + "\n".join(render_items(outcome.items))
+                     + f"\n\nI've {outcome.message}.\n\n"
+                     + await _show(state, plan, new_plan))
+            return {**done, **await _adopt(config, state, new_plan), "reply": reply, "pending": None,
+                    "disruption": None, "bookings": await ctx.booking.repo.active(trip_id),
+                    "events": [f"rebooked {comp}: {outcome.items[0].pnr}"]}
+        return {**done, "reply": "That option has expired. What would you like to do?"}
+
+    async def _cancel(state: PlannerState, parts: set[str] | None, involuntary: set[str]) -> dict:
+        trip_id = state["trip_id"]
+        quote, failed = await ctx.booking.cancel(trip_id, parts, involuntary)
+        active = await ctx.booking.repo.active(trip_id)
+        reply = render_refund(quote, done=True) if quote.lines else ""
+        if failed:
+            reply += (f"\n\n⚠️ The supplier couldn't cancel the {' and '.join(failed)} right now. "
+                      "It's still booked; say **cancel** again to retry.")
+        if active and not failed:
+            reply += "\n\nStill booked:\n\n" + "\n".join(render_items(active))
+        return {"reply": reply.strip(), "pending": None, "disruption": None, "bookings": active,
+                "status": "booked" if active else "cancelled",
+                "events": [f"cancelled: refund ₹{quote.total_refund:,}"]}
+
+    async def _adopt(config: RunnableConfig, state: PlannerState, new_plan: TripPlan) -> dict:
+        await ctx.trips.save_plan(config["configurable"]["thread_id"], state.get("user_id"), new_plan)
+        return {"presented": new_plan, "plan": new_plan}
+
+    async def _show(state: PlannerState, old: TripPlan, new: TripPlan) -> str:
+        return await ctx.presenter.present(new, use_llm=False, changes=diff_plans(old, new),
+                                           previous_version=old.version)
+
+    def rebuilt(plan: TripPlan, state: PlannerState, **parts) -> TripPlan:
+        """The same trip with one component replaced: itinerary, costs and checks redone."""
+        new = plan.model_copy(update={"version": plan.version + 1, **parts})
+        r = new.request
+        city = places.city(r.destination_city_id)
+        weather_by_date = {dt.date.fromisoformat(k): v for k, v in (state.get("weather") or {}).items()}
+        hotel = new.stay.hotel.location if new.stay else city.location
+        attractions = ctx.attractions.available_during(city.id, r.start_date, r.end_date or r.start_date)
+        built = ItineraryBuilder(r, city, attractions, weather_by_date, hotel).build(
+            new.outbound, new.return_journey)
+        costs = new.costs.model_copy(update={
+            "outbound": new.outbound.total_cost if new.outbound else 0,
+            "return_": new.return_journey.total_cost if new.return_journey else 0,
+            "stay": new.stay.total_cost if new.stay else 0, "activities": built.activity_cost})
+        new = new.model_copy(update={"days": built.days, "costs": costs})
+        by_id = {a.id: a for a in ctx.attractions.for_city(city.id)}
+        return new.model_copy(update={"issues": validate(new, city, by_id)})
+
+    # -------------------------------------------------------------- disruption
+
+    async def disrupt(state: PlannerState, config: RunnableConfig) -> dict:
+        """A supplier event on a booked trip: assess it, fix what can be fixed, offer choices."""
+        d: Disruption = state["event"]
+        base = {"event": None, "next_step": "respond"}
+        if state.get("status") != "booked":
+            return {**base, "reply": "There's no booked trip on this conversation."}
+        trip_id, plan = state["trip_id"], state["presented"]
+        active = await ctx.booking.repo.active(trip_id)
+        item = next((b for b in active if b.component == d.component), None)
+        if item is None:
+            return {**base, "reply": f"There's no active {d.component} booking."}
+        await ctx.booking.repo.log(trip_id, "disruption", kind=d.kind.value, component=d.component,
+                                   delay_minutes=d.delay_minutes)
+        a = await ctx.disruptions.assess(plan, d, active)
+        events = [f"disruption: {d.kind.value} {d.component}"]
+        if d.kind is DisruptionKind.DELAYED:
+            key = "outbound" if d.component == "outbound" else "return_journey"
+            new_plan = rebuilt(plan, state, **{key: a.shifted})
+            reply = (render_assessment(a, 0) + "\n\nNo action is needed from you; I've adjusted "
+                     "the itinerary around the new times.\n\n" + await _show(state, plan, new_plan))
+            return {**base, **await _adopt(config, state, new_plan), "reply": reply, "pending": None,
+                    "events": [*events, "itinerary shifted"]}
+        q = disruption_question(a)
+        return {**base, "disruption": a, "pending": q,
+                "reply": render_assessment(a, item.amount) + "\n\n" + render_question(q),
+                "events": [*events, f"{len(a.options)} alternatives"]}
 
     async def await_approval(state: PlannerState) -> Command:
         """Pause until the traveller answers. The answer re-enters through intake."""
@@ -385,7 +576,9 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
 
     g = StateGraph(PlannerState)
     for name, fn in [("load_profile", load_profile), ("intake", intake), ("advise", advise),
-                     ("respond", respond), ("finalize", finalize), ("prepare", prepare),
+                     ("respond", respond), ("finalize", finalize), ("book", book),
+                     ("cancel", cancel), ("action", action), ("disrupt", disrupt),
+                     ("prepare", prepare),
                      ("outbound", outbound), ("return", return_), ("stay", stay),
                      ("weather", weather), ("guide", guide), ("optimize", optimize_node),
                      ("itinerary", itinerary), ("validate", validate_node), ("replan", replan),
@@ -393,13 +586,18 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         g.add_node(name, fn)
     g.add_node("await_approval", await_approval, destinations=("intake",))
 
-    g.add_edge(START, "load_profile")
+    g.add_conditional_edges(START, lambda s: "disrupt" if s.get("event") else "load_profile",
+                            ["disrupt", "load_profile"])
     g.add_edge("load_profile", "intake")
-    g.add_conditional_edges("intake", route, ["prepare", "respond", "advise", "finalize"])
+    g.add_conditional_edges("intake", route, ["prepare", "respond", "advise", "finalize", "cancel",
+                                              "action"])
     g.add_edge("advise", "respond")
     g.add_conditional_edges("respond", after_respond, ["await_approval", END])
-    g.add_conditional_edges("finalize", lambda s: "respond" if s.get("next_step") == "respond" else END,
-                            ["respond", END])
+    g.add_conditional_edges("finalize", route, ["respond", "book"])
+    g.add_edge("book", "respond")
+    g.add_edge("cancel", "respond")
+    g.add_edge("disrupt", "respond")
+    g.add_conditional_edges("action", route, ["respond", "book", "prepare"])
     for branch in ("outbound", "return", "stay", "weather", "guide"):
         g.add_edge("prepare", branch)
     g.add_edge(["outbound", "return", "stay", "weather", "guide"], "optimize")
@@ -477,7 +675,11 @@ def _history_note(plan: TripPlan) -> str:
 
 
 STATE_TYPES = [TripRequest, PendingQuestion, Relaxations, TransportOutcome, StayOutcome, TripPlan,
-               OptimizationResult, DailyWeather, Coordinates, GuideTip]
+               OptimizationResult, DailyWeather, Coordinates, GuideTip, BookingItem, Disruption,
+               Assessment]
+
+BOOKED_NOTE = ("Your trip is booked. To change something, cancel that part (e.g. “cancel the "
+               "hotel”) and I'll help you find a replacement, or say **cancel** to see refunds.")
 
 
 def _reachable_types(roots: list[type]) -> set[tuple[str, str]]:  # kept for tests/back-compat
@@ -500,11 +702,24 @@ class TripPlanner:
         if snapshot.interrupts:  # paused at the approval step: this message is the answer
             await self.graph.ainvoke(Command(resume=text), config)
         else:
-            await self.graph.ainvoke({"user_input": text, "events": None, "reply": None}, config)
+            await self.graph.ainvoke({"user_input": text, "events": None, "reply": None,
+                                      "event": None}, config)
+        return await self._result(thread_id, config)
+
+    async def notify(self, thread_id: str, event: Disruption) -> TurnResult:
+        """A supplier pushed a change (delay, cancellation, overbooking) for this thread's trip."""
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "recursion_limit": 80}
+        snapshot = await self.graph.aget_state(config)
+        if snapshot.interrupts:  # a plan is waiting for approval: nothing is booked yet
+            return TurnResult(thread_id=thread_id, reply="There's no booked trip on this conversation.")
+        await self.graph.ainvoke({"event": event, "events": None, "reply": None}, config)
+        return await self._result(thread_id, config)
+
+    async def _result(self, thread_id: str, config: RunnableConfig) -> TurnResult:
         state = (await self.graph.aget_state(config)).values
         return TurnResult(thread_id=thread_id, reply=state.get("reply") or "",
                           plan=state.get("presented") or state.get("plan"),
                           pending=state.get("pending"), trip_id=state.get("trip_id"),
                           status=state.get("status", "draft"),
                           awaiting_approval=bool(state.get("awaiting_approval")),
-                          events=state.get("events") or [])
+                          bookings=state.get("bookings") or [], events=state.get("events") or [])

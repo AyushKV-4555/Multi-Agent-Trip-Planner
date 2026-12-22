@@ -79,8 +79,12 @@ async def _run(args: argparse.Namespace) -> int:
         async with httpx.AsyncClient(timeout=settings.http_timeout_seconds) as http:
             if args.cmd == "forget-profile":
                 return await _forget(settings, make_sessionmaker(engine), args.user)
-            if args.cmd in ("chat", "plan"):
+            if args.cmd in ("chat", "plan", "disrupt"):
+                if getattr(args, "fault", None):
+                    settings = settings.model_copy(update={"booking_faults": ",".join(args.fault)})
                 return await _converse(args, settings, make_sessionmaker(engine), clock, http)
+            if args.cmd == "trip-status":
+                return await _trip_status(make_sessionmaker(engine), args.thread)
             p = await build_providers(settings, make_sessionmaker(engine), clock, http)
             return await _query(args, p)
     finally:
@@ -199,6 +203,15 @@ async def _converse(args, settings, sessions, clock, http) -> int:
     async with open_checkpointer(settings, STATE_TYPES) as saver:
         planner = TripPlanner(ctx, saver)
         thread = args.thread
+        if args.cmd == "disrupt":
+            from app.domain.booking import Disruption
+            result = await planner.notify(thread, Disruption(
+                kind=args.kind, component=args.component, delay_minutes=args.delay))
+            if args.trace:
+                for e in result.events:
+                    print(f"  · {e}")
+            print(f"\nplanner>\n{result.reply}\n\n(continue with --thread {thread})")
+            return 0
 
         async def turn(text: str) -> None:
             nonlocal thread
@@ -228,6 +241,26 @@ async def _converse(args, settings, sessions, clock, http) -> int:
                 await turn(text)
         print(f"(thread {thread})")
         return 0
+
+
+async def _trip_status(sessions, thread: str) -> int:
+    from app.booking.repository import BookingRepository
+    from app.db.repositories import TripRepository
+    trip = await TripRepository(sessions).by_thread(thread)
+    if trip is None:
+        print("No trip on that thread.")
+        return 1
+    repo = BookingRepository(sessions)
+    print(f"Trip {trip.id}: {trip.status} (plan v{trip.current_version})")
+    for b in await repo.active(trip.id):
+        print(f"  {b.component:8} {b.pnr:12} {b.ticket_status or '':8} ₹{b.amount:>8,}  {b.description}")
+    for p in await repo.payment_for(trip.id):
+        print(f"  payment {p.id}: ₹{p.amount:,} {p.status} (refunded ₹{p.refunded:,})")
+    print("Audit trail:")
+    for t, d in await repo.events(trip.id):
+        detail = ", ".join(f"{k}={v}" for k, v in d.items() if k != "compensations")
+        print(f"  {t:22} {detail}")
+    return 0
 
 
 async def _forget(settings, sessions, user: str) -> int:
@@ -289,7 +322,20 @@ def main() -> int:
         c.add_argument("--no-summary", action="store_true", help="Skip the LLM summary")
         c.add_argument("--thread", help="Continue an earlier conversation (survives restarts)")
         c.add_argument("--user", help="User id for saved preferences (long-term memory)")
+        c.add_argument("--fault", action="append", default=[], metavar="RULE",
+                       help="Inject a supplier/payment fault, e.g. payment=declined, "
+                            "price:outbound=+15%%, requote:stay=sold_out, confirm:stay=error")
     sub.add_parser("forget-profile").add_argument("user")
+    d = sub.add_parser("disrupt", help="Simulate a supplier event on a booked trip")
+    d.add_argument("--thread", required=True)
+    d.add_argument("kind", choices=["cancelled", "delayed", "waitlist_not_confirmed",
+                                    "hotel_overbooked"])
+    d.add_argument("component", choices=["outbound", "return", "stay"])
+    d.add_argument("--delay", type=int, default=0, help="Minutes, for 'delayed'")
+    d.add_argument("--trace", action="store_true")
+    d.add_argument("--no-summary", action="store_true")
+    sub.add_parser("trip-status", help="Bookings, payments and audit trail").add_argument(
+        "--thread", required=True)
 
     args = parser.parse_args()
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":

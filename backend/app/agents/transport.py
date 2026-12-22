@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.domain.common import TransportMode
 from app.domain.geo import City, Gateway, GatewayKind
-from app.domain.plan import Journey, Leg
+from app.domain.plan import BookingRef, Journey, Leg
 from app.domain.transport import (
     AvailabilityStatus,
     BusSearchQuery,
@@ -54,6 +54,7 @@ class TransportRelaxation(BaseModel):
     # Constraints relative to a proposed plan, per direction ("cheaper", "faster").
     max_cost: dict[str, int] = Field(default_factory=dict)
     max_minutes: dict[str, int] = Field(default_factory=dict)
+    exclude_ids: list[str] = Field(default_factory=list, description="Journeys no longer bookable")
 
 
 class TransportOutcome(BaseModel):
@@ -95,6 +96,8 @@ class TransportAgent:
         journeys = [j for js, _ in results for j in js]
         notes = list(dict.fromkeys(n for _, ns in results for n in ns))
         journeys = _dedupe(journeys)
+        if relax.exclude_ids:
+            journeys = [j for j in journeys if j.id not in relax.exclude_ids]
         cap_cost, cap_min = relax.max_cost.get(direction), relax.max_minutes.get(direction)
         if cap_cost or cap_min:
             kept = [j for j in journeys if (not cap_cost or j.total_cost < cap_cost)
@@ -158,7 +161,12 @@ class TransportAgent:
                 flags.append("self_transfer")
             if it.stops:
                 flags.append("connection")
-            out.append(_journey(f"{it.offer_id}", direction, all_legs, TransportMode.FLIGHT, flags))
+            fare = it.fares[0]
+            ref = BookingRef(kind="flight", offer_id=it.offer_id, origin=a.code, destination=b.code,
+                             date=date, passengers=people, option=fare.fare_type.value,
+                             price=fare.total_price, starts_at=it.segments[0].departure,
+                             policy=fare.cancellation)
+            out.append(_journey(f"{it.offer_id}", direction, all_legs, TransportMode.FLIGHT, flags, ref))
         return out, [f"Flights {a.code}->{b.code}: {n}" for n in r.notes]
 
     @staticmethod
@@ -195,8 +203,11 @@ class TransportAgent:
             if cls.status is AvailabilityStatus.RAC:
                 flags.append("rac")
             all_legs = self._wrap(o_city, d_city, a, b, [leg], BOARDING_BUFFER_MIN["train"], people)
+            ref = BookingRef(kind="train", offer_id=t.offer_id, origin=a.code, destination=b.code,
+                             date=date, passengers=people, option=cls.travel_class.value,
+                             price=cls.total_fare, starts_at=t.departure, policy=cls.cancellation)
             out.append(_journey(f"{t.offer_id}|{cls.travel_class.value}", direction, all_legs,
-                                TransportMode.TRAIN, flags))
+                                TransportMode.TRAIN, flags, ref))
         notes = [f"Trains {a.code}->{b.code}: {n}" for n in r.notes]
         if r.items and not out:
             notes.append(f"Trains {a.code}->{b.code}: no class with a confirmed or likely-to-confirm "
@@ -221,7 +232,10 @@ class TransportAgent:
             flags = ["overnight"] if b.departure.date() != b.arrival.date() else []
             if b.bus_type in (BusType.NON_AC_SEATER, BusType.NON_AC_SLEEPER):
                 flags.append("non_ac")
-            out.append(_journey(b.offer_id, direction, [leg], TransportMode.BUS, flags))
+            ref = BookingRef(kind="bus", offer_id=b.offer_id, origin=o_city.id, destination=d_city.id,
+                             date=date, passengers=people, option=b.bus_type.value,
+                             price=b.total_price, starts_at=b.departure, policy=b.cancellation)
+            out.append(_journey(b.offer_id, direction, [leg], TransportMode.BUS, flags, ref))
         return out, [f"Buses: {n}" for n in r.notes]
 
 
@@ -241,8 +255,8 @@ def _pick_class(t: TrainOption, request: TripRequest, min_prob: float):
     return None
 
 
-def _journey(jid: str, direction: str, legs: list[Leg], mode: TransportMode, flags: list[str]
-             ) -> Journey:
+def _journey(jid: str, direction: str, legs: list[Leg], mode: TransportMode, flags: list[str],
+             ref: BookingRef | None = None) -> Journey:
     main = [leg for leg in legs if leg.mode is not TransportMode.CAB]
     arrival = legs[-1].arrival
     if arrival.hour >= 22 or arrival.hour < 5:
@@ -256,7 +270,7 @@ def _journey(jid: str, direction: str, legs: list[Leg], mode: TransportMode, fla
     return Journey(id=jid, direction=direction, legs=tuple(legs),
                    total_cost=sum(leg.cost for leg in legs), main_mode=mode,
                    risk_flags=tuple(dict.fromkeys(flags)),
-                   summary=f"{mode.value.title()}: {carriers} ({route})")
+                   summary=f"{mode.value.title()}: {carriers} ({route})", booking_ref=ref)
 
 
 NIGHT_DRIVE_MIN_MINUTES = 90

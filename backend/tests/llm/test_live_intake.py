@@ -61,3 +61,27 @@ async def test_question_approve_and_adjustment_intents():
     assert (await run("looks great, go ahead and approve")).intent is Intent.APPROVE
     ex = await run("can you find a cheaper hotel?")
     assert ex.intent is Intent.PLAN_TRIP and Adjustment.CHEAPER_HOTEL in ex.adjustments
+
+
+async def test_cancel_intent_and_yes_no_answers():
+    from app.agents.conversation import ChoiceOption, PendingKind, PendingQuestion
+    from app.agents.intake import CancelPart, _pending_text
+    from app.llm.groq import GroqLLM
+    llm = GroqLLM(get_settings())
+    known = '{"destination_city_id": "goa"}'
+
+    async def run(text, pending=None):
+        system = SYSTEM_PROMPT.format(today=TODAY.isoformat(), weekday=TODAY.strftime("%A"),
+                                      known=known, pending=_pending_text(pending), has_plan="yes")
+        return await llm.structured(TripDetailsExtraction, system, [("user", text)])
+
+    ex = await run("please cancel the hotel booking")
+    assert ex.intent is Intent.CANCEL and ex.cancel_parts == [CancelPart.STAY]
+    ex = await run("cancel my whole trip")
+    assert ex.intent is Intent.CANCEL and set(ex.cancel_parts) in (set(), set(CancelPart))
+
+    confirm = PendingQuestion(kind=PendingKind.CHOICE, text="Cancel the whole trip?", options=[
+        ChoiceOption(label="Yes, cancel", action="confirm_cancel"),
+        ChoiceOption(label="No, keep my booking", action="keep")])
+    assert (await run("yes", confirm)).selected_option == 1
+    assert (await run("no, keep it", confirm)).selected_option == 2
