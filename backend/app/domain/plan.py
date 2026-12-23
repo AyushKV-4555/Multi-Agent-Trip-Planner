@@ -28,6 +28,8 @@ class Leg(DomainModel):
     booking_class: str | None = None
     status: str | None = None
     confirm_probability: float = Field(default=1.0, ge=0, le=1)
+    availability: str | None = Field(default=None, description="As a booking site shows it: "
+                                     "'AVL 42', 'RAC 4', 'WL 12', '3 seats left'")
 
     @computed_field
     @property

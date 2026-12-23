@@ -16,7 +16,8 @@ const DWELL: Record<string, number> = {
   load_profile: 350, intake: 900, advise: 1200, prepare: 300,
   outbound: 1200, return: 1200, stay: 1200, weather: 900, guide: 1000,
   optimize: 800, itinerary: 800, validate: 600, replan: 900, present: 700,
-  finalize: 600, book: 1500, cancel: 900, action: 700, disrupt: 1000, respond: 400,
+  finalize: 600, book: 1500, cancel: 900, action: 600, disrupt: 1000, respond: 400,
+  choose: 1300,
 };
 const DEFAULT_DWELL = 500;
 // Steps that aren't work the traveller would recognise (the approval wait pauses the run).
@@ -27,6 +28,10 @@ export function stepDetail(node: string, events: string[]): string | null {
   const e = events[0] ?? "";
   const rest = e.includes(": ") ? e.slice(e.indexOf(": ") + 2) : e;
   switch (node) {
+    case "choose":
+      return events.filter((x) => /^(outbound|return): /.test(x))
+        .map((x) => x.replace(/^(outbound|return): /, (_, d) => d === "outbound" ? "there: " : "back: "))
+        .join(", ") || null;                                  // "there: 73 options, back: 70 options"
     case "outbound": case "return": case "stay": case "guide":
       return rest || null;                                   // "14 options", "32 hotels", "4 tips"
     case "weather": return rest ? `${rest} forecast` : null;

@@ -36,8 +36,11 @@ def run(p):
         box.press("Enter")
 
     page.goto(URL)
-    page.get_by_text("4 days in Goa from Lucknow").click()
-    page.get_by_role("button", name="Approve & book").wait_for(timeout=150_000)
+    page.get_by_text("4 days in Goa from Mumbai").click()
+    # Plan-mode choice: this test takes the one-go path (tests/integration/test_guided.py and
+    # the guided walk-through in docs/DEMO.md cover choosing each step).
+    page.get_by_text("Plan everything for me").first.click()
+    page.get_by_role("button", name="Approve & book").first.wait_for(timeout=150_000)
     page.wait_for_timeout(500)
     shot("1-plan")
     page.get_by_text("What I did").last.click()
@@ -60,7 +63,7 @@ def run(p):
     page.wait_for_timeout(800)
     shot("4-pii-notice-and-answer")
 
-    page.get_by_role("button", name="Approve & book").click()
+    page.get_by_role("button", name="Approve & book").first.click()
     page.get_by_text("Booked!").first.wait_for(timeout=120_000)
     page.wait_for_timeout(1500)
     shot("5-booked")

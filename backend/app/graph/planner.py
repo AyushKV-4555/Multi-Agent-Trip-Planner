@@ -6,6 +6,7 @@
                           ├─► finalize (approve) ─► book (saga) ─► respond
                           ├─► cancel (refund quote, asks to confirm) ─► respond
                           ├─► action (an option the traveller picked) ─► book / prepare / respond
+                          ├─► choose (guided booking: mode, class, journey) ─► respond / prepare
                           └─► prepare ─┬─► outbound ─┐
                                        ├─► return ───┤
                                        ├─► stay ─────┼─► optimize ─► itinerary ─► validate
@@ -24,6 +25,10 @@
   the `action` node executes (accept a new price, retry, re-plan around a sold-out item,
   confirm a cancellation, take a replacement train...).
 * `replan` is bounded by settings.max_replans; afterwards the traveller gets options.
+* Guided booking (settings.guided_planning): once the details are complete the traveller picks
+  "choose each step" or "plan everything". Step by step, `choose` asks the travel mode, class
+  and journey for each direction (app/agents/guided.py); the picks are pinned, so the rest of the
+  pipeline plans around them and the replanner never swaps them.
 """
 
 import datetime as dt
@@ -40,11 +45,24 @@ from pydantic import BaseModel, Field
 
 from app.agents.advisor import render_advice
 from app.agents.conversation import PendingQuestion
+from app.agents.guided import CLASS_INFO as GUIDED_CLASSES
+from app.agents.guided import MODE_INFO as GUIDED_MODES
+from app.agents.guided import (
+    Guided,
+    class_question,
+    classes_available,
+    detect_class,
+    journey_question,
+    mode_question,
+    modes_available,
+    plan_mode_question,
+    search_key,
+)
 from app.agents.intake import IntakeStatus
 from app.agents.presenter import render_question
 from app.agents.replanner import ACTION_LABEL, RecoveryAction, Relaxations
 from app.agents.stay import StayOutcome
-from app.agents.transport import TransportOutcome
+from app.agents.transport import TransportOutcome, TransportRelaxation
 from app.booking.disruptions import Assessment
 from app.booking.render import (
     booking_question,
@@ -57,9 +75,9 @@ from app.booking.render import (
 )
 from app.booking.service import journey_bookable, stay_bookable
 from app.domain.booking import BookingItem, BookingOutcomeKind, Disruption, DisruptionKind
-from app.domain.common import Coordinates
+from app.domain.common import Coordinates, TransportMode
 from app.domain.guide import GuideTip
-from app.domain.plan import Issue, IssueCode, Severity, TripPlan
+from app.domain.plan import Issue, IssueCode, Journey, Severity, TripPlan
 from app.domain.trip import Preferences, TripRequest
 from app.domain.weather import DailyWeather, WeatherSource
 from app.graph.changes import SEARCHES, constraints_for, dirty_for, pins_for
@@ -102,6 +120,8 @@ class PlannerState(TypedDict, total=False):
     events: Annotated[list[str], _events]
     profile_note: str | None
     question_cities: list[str]
+    choice: int | None          # an option card clicked this turn (no model call needed)
+    guided: Guided              # step-by-step booking progress
     # planning
     relax: Relaxations
     dirty: list[str]
@@ -153,8 +173,10 @@ NODE_LABELS = {
     "finalize": "Saving your approval", "book": "Booking with suppliers",
     "cancel": "Working out refunds", "action": "Carrying out your choice",
     "disrupt": "Assessing the disruption", "respond": "Replying",
-    "await_approval": "Waiting for your approval",
+    "await_approval": "Waiting for your approval", "choose": "Finding journeys for you",
 }
+TRANSPORT = {"outbound", "return"}
+GUIDED_SEARCH = TransportRelaxation(all_classes=True, max_options=200)
 
 
 class TurnResult(BaseModel):
@@ -170,6 +192,12 @@ class TurnResult(BaseModel):
     bookings: list[BookingItem] = Field(default_factory=list)
     events: list[str] = Field(default_factory=list)
     usage: dict = Field(default_factory=dict, description="LLM calls, tokens and time this turn")
+    stage: str = Field("details", description="Booking step: details, plan_mode, outbound, "
+                       "return, review, booked")
+    selected: dict[str, Journey] = Field(default_factory=dict,
+                                         description="Journeys the traveller picked, by direction")
+    request: TripRequest | None = None
+    route: str | None = Field(None, description="e.g. 'Mumbai → Goa', once both cities are known")
     notices: list[str] = Field(default_factory=list, description="Guardrail notes for the user")
 
 
@@ -211,7 +239,8 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             user_text=text, history=state.get("history", []),
             request=state.get("request") or TripRequest(),
             travellers_confirmed=state.get("travellers_confirmed", False),
-            pending=state.get("pending"), today=ctx.clock.today(), has_plan=plan is not None)
+            pending=state.get("pending"), today=ctx.clock.today(), has_plan=plan is not None,
+            choice=state.get("choice"))
         changes = res.changed_fields + [a.value for a in res.adjustments]
         update: dict = {"request": res.request, "travellers_confirmed": res.travellers_confirmed,
                         "history": [("user", text)],
@@ -242,12 +271,31 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         base = {"pending": None, "replans": 0, "adjustments": [], "activity_cost": None,
                 "awaiting_approval": False, "next_step": "prepare"}
         current = state.get("plan")
-        if current is None or current.outbound is None or "destination_city_id" in res.changed_fields:
+        g = (state.get("guided") or Guided()).model_copy(deep=True)
+        if cls := detect_class(text):
+            g.wanted_class = cls
+        fresh = current is None or current.outbound is None or "destination_city_id" in res.changed_fields
+        if ctx.settings.guided_planning and fresh and g.mode is None:
+            # Details complete: ask how to plan before searching anything.
+            q = plan_mode_question(_trip_summary(res.request, places))
+            return {**update, "guided": g, "pending": q, "next_step": "respond",
+                    "reply": render_question(q)}
+        if g.active and fresh:
+            if "destination_city_id" in res.changed_fields:
+                g = Guided(mode="guided", wanted_class=g.wanted_class)
+            return {**update, **base, "guided": g, "relax": Relaxations(), "next_step": "choose",
+                    "dirty": sorted(set(SEARCHES) - TRANSPORT)}
+        if fresh:
             return {**update, **base, "relax": Relaxations(), "dirty": list(SEARCHES), "pins": {}}
         # Partial re-plan against the plan on the table (presented or just proposed).
         dirty = dirty_for(res.changed_fields, res.adjustments)
         relax = constraints_for(res.adjustments, current)
         pins = pins_for(current, dirty, res.changed_fields)
+        if g.active and dirty & TRANSPORT:
+            # The traveller picks the new journeys too; the rest re-runs once they have.
+            g.reset("outbound" if "outbound" in dirty else "return")
+            return {**update, **base, "guided": g, "relax": relax, "next_step": "choose",
+                    "dirty": sorted(dirty - TRANSPORT)}
         return {**update, **base, "relax": relax, "dirty": sorted(dirty), "pins": pins}
 
     async def advise(state: PlannerState) -> dict:
@@ -338,6 +386,8 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                     "replans": 0, "adjustments": [note], "activity_cost": None, "pending": None,
                     "awaiting_approval": False, "next_step": "prepare",
                     "events": [f"action: re-plan {', '.join(comps)}"]}
+        if name in GUIDED_ACTIONS:
+            return {**done, **_guided_action(state, name, arg)}
         if name == "confirm_cancel":
             parts = set(state.get("cancel_parts") or []) or None
             return {**done, **await _cancel(state, parts, set())}
@@ -409,6 +459,127 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         new = new.model_copy(update={"days": built.days, "costs": costs})
         by_id = {a.id: a for a in ctx.attractions.for_city(city.id)}
         return new.model_copy(update={"issues": validate(new, city, by_id)})
+
+    # ------------------------------------------------------------ guided booking
+
+    def _guided_action(state: PlannerState, name: str, arg: str) -> dict:
+        g = (state.get("guided") or Guided()).model_copy(deep=True)
+        direction, _, value = arg.partition(":")
+        if name == "plan":
+            g.mode = "guided" if arg == "guided" else "auto"
+            if g.mode == "auto":
+                return {"guided": g, "pending": None, "relax": Relaxations(), "dirty": list(SEARCHES),
+                        "pins": {}, "replans": 0, "adjustments": [], "activity_cost": None,
+                        "awaiting_approval": False, "next_step": "prepare",
+                        "events": ["plan mode: plan everything"]}
+            return {"guided": g, "pending": None, "relax": Relaxations(), "next_step": "choose",
+                    "dirty": sorted(set(SEARCHES) - TRANSPORT), "events": ["plan mode: step by step"]}
+        g.direction = direction  # type: ignore[assignment]
+        if name == "mode":
+            g.modes[direction] = TransportMode(value)
+            g.classes.pop(direction, None)
+            g.page, g.sort = 0, "best"
+        elif name == "class":
+            g.classes[direction] = value
+            g.page, g.sort = 0, "best"
+        elif name == "pick":
+            g.picks[direction] = value
+            if direction == "outbound":
+                g.picks.pop("return", None)
+                g.direction = "return"
+            g.page, g.sort = 0, "best"
+        elif name == "more":
+            g.page += 1
+        elif name == "sort":
+            g.sort, g.page = value, 0  # type: ignore[assignment]
+        elif name == "rechoose":
+            g.classes.pop(direction, None)
+            if value == "mode":
+                g.modes.pop(direction, None)
+            if direction == "return":
+                g.rechoose = True
+            g.page = 0
+        return {"guided": g, "pending": None, "next_step": "choose",
+                "events": [f"guided: {name} {arg}"]}
+
+    async def choose(state: PlannerState) -> dict:
+        """The next guided step: search if needed, decide what has one answer, ask the rest."""
+        r = state["request"]
+        g = (state.get("guided") or Guided(mode="guided")).model_copy(deep=True)
+        directions = ["outbound"] if r.one_way or r.end_date is None else ["outbound", "return"]
+        update: dict = {"events": []}
+        outcomes = {"outbound": state.get("outbound"), "return": state.get("return_")}
+        for d in directions:
+            key = search_key(r, d)
+            if g.searched.get(d) != key or outcomes[d] is None:
+                date = r.start_date if d == "outbound" else r.end_date
+                res = await ctx.transport.find(r, d, date, GUIDED_SEARCH)
+                outcomes[d] = res
+                update["outbound" if d == "outbound" else "return_"] = res
+                if d in g.searched:  # the search changed (dates, travellers): choose again
+                    g.reset(d)
+                g.searched[d] = key
+                update["events"].append(f"{d}: {len(res.journeys)} options")
+        notes: list[str] = []
+        for d in directions:
+            if d in g.picks:
+                continue
+            g.direction = d  # type: ignore[assignment]
+            journeys = list(outcomes[d].journeys)
+            if d == "return" and (out := _picked(outcomes["outbound"], g.picks.get("outbound"))):
+                journeys = [j for j in journeys if j.departure > out.arrival]
+            leg = "there" if d == "outbound" else "back"
+            route = _route(r, d, places)
+            if not journeys:
+                q = None
+                text = (f"I couldn't find any bookable journeys {leg} ({route}) on that date. "
+                        "Try another date, or tell me to plan around a different route.")
+                return {**update, "guided": g, "pending": q, "reply": text, "next_step": "respond"}
+            mode = g.modes.get(d)
+            if mode is None and d == "return" and not g.rechoose:
+                first = g.modes.get("outbound")
+                if first in modes_available(journeys):
+                    mode = g.modes[d] = first
+            if mode is None:
+                modes = modes_available(journeys)
+                wanted = [m for m in r.preferences.preferred_modes if m in modes]
+                if len(modes) == 1:
+                    mode = g.modes[d] = modes[0]
+                    notes.append(f"Only {GUIDED_MODES[mode][0].lower()}s run {leg} on this route.")
+                elif len(wanted) == 1:
+                    mode = g.modes[d] = wanted[0]
+                    notes.append(f"Going by {GUIDED_MODES[mode][0].lower()}, as you asked.")
+                else:
+                    q = mode_question(journeys, d, route)
+                    return {**update, "guided": g, "pending": q, "next_step": "respond",
+                            "reply": _with_notes(notes, render_question(q))}
+            classes = classes_available(journeys, mode)
+            cls = g.classes.get(d)
+            if cls is None and d == "return" and not g.rechoose and g.classes.get("outbound") in classes:
+                cls = g.classes[d] = g.classes["outbound"]
+            if cls is None:
+                if g.wanted_class in classes:
+                    cls = g.classes[d] = g.wanted_class
+                    notes.append(f"Showing {GUIDED_CLASSES[cls][0]}, as you asked.")
+                elif len(classes) == 1:
+                    cls = g.classes[d] = classes[0]
+                else:
+                    q = class_question(journeys, d, mode)
+                    return {**update, "guided": g, "pending": q, "next_step": "respond",
+                            "reply": _with_notes(notes, render_question(q))}
+            pool = [j for j in journeys if j.main_mode is mode and j.booking_ref
+                    and j.booking_ref.option == cls]
+            q = journey_question(pool, g, d, r.budget_total,
+                                 can_change_mode=len(modes_available(journeys)) > 1,
+                                 can_change_class=len(classes) > 1,
+                                 same_as_outbound=d == "return" and not g.rechoose)
+            return {**update, "guided": g, "pending": q, "next_step": "respond",
+                    "reply": _with_notes(notes, render_question(q))}
+        # Every journey is chosen: plan the rest around them.
+        return {**update, "guided": g, "pending": None, "next_step": "prepare",
+                "pins": {d: g.picks[d] for d in directions}, "replans": 0, "adjustments": [],
+                "activity_cost": None, "awaiting_approval": False,
+                "events": [*update["events"], "journeys chosen: " + ", ".join(directions)]}
 
     # -------------------------------------------------------------- disruption
 
@@ -587,6 +758,19 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             return {"pending": out.question, "reply": render_question(out.question),
                     "next_step": "respond", "events": ["replan: asking the traveller"]}
         note = out.reason if out.reason != ACTION_LABEL[out.action] else f"I {ACTION_LABEL[out.action]}."
+        g = state.get("guided")
+        if g is not None and g.active:
+            # The traveller's journeys are theirs: fix around them, or ask.
+            dirty = set(out.dirty) - TRANSPORT
+            if not dirty:
+                q = await ctx.replanner.build_question(plan, state.get("selection"))
+                if q is None:
+                    return {"next_step": "present", "events": ["replan: keeping your journeys"]}
+                return {"pending": q, "reply": render_question(q), "next_step": "respond",
+                        "events": ["replan: asking the traveller (journeys are theirs)"]}
+            return {"relax": out.relax, "dirty": sorted(dirty), "replans": attempts + 1,
+                    "pins": dict(g.picks), "adjustments": [*state.get("adjustments", []), note],
+                    "next_step": "prepare", "events": [f"replan #{attempts + 1}: {out.action.value}"]}
         return {"relax": out.relax, "dirty": sorted(out.dirty), "replans": attempts + 1, "pins": {},
                 "adjustments": [*state.get("adjustments", []), note], "next_step": "prepare",
                 "events": [f"replan #{attempts + 1}: {out.action.value}"]}
@@ -623,7 +807,7 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                      ("outbound", outbound), ("return", return_), ("stay", stay),
                      ("weather", weather), ("guide", guide), ("optimize", optimize_node),
                      ("itinerary", itinerary), ("validate", validate_node), ("replan", replan),
-                     ("present", present)]:
+                     ("present", present), ("choose", choose)]:
         g.add_node(name, fn)
     g.add_node("await_approval", await_approval, destinations=("intake",))
 
@@ -631,14 +815,15 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                             ["disrupt", "load_profile"])
     g.add_edge("load_profile", "intake")
     g.add_conditional_edges("intake", route, ["prepare", "respond", "advise", "finalize", "cancel",
-                                              "action"])
+                                              "action", "choose"])
+    g.add_conditional_edges("choose", route, ["respond", "prepare"])
     g.add_edge("advise", "respond")
     g.add_conditional_edges("respond", after_respond, ["await_approval", END])
     g.add_conditional_edges("finalize", route, ["respond", "book"])
     g.add_edge("book", "respond")
     g.add_edge("cancel", "respond")
     g.add_edge("disrupt", "respond")
-    g.add_conditional_edges("action", route, ["respond", "book", "prepare"])
+    g.add_conditional_edges("action", route, ["respond", "book", "prepare", "choose"])
     for branch in ("outbound", "return", "stay", "weather", "guide"):
         g.add_edge("prepare", branch)
     g.add_edge(["outbound", "return", "stay", "weather", "guide"], "optimize")
@@ -657,6 +842,61 @@ def _pinned(items: list, pin: str | None, attr: str) -> list:
         return items
     kept = [x for x in items if getattr(x, attr) == pin]
     return kept or items  # pinned option no longer offered: choose freely
+
+
+GUIDED_ACTIONS = {"plan", "mode", "class", "pick", "more", "sort", "rechoose"}
+
+
+def _picked(outcome: TransportOutcome | None, journey_id: str | None) -> Journey | None:
+    if outcome is None or not journey_id:
+        return None
+    return next((j for j in outcome.journeys if j.id == journey_id), None)
+
+
+def _route(r: TripRequest, direction: str, places) -> str:
+    a, b = places.city(r.origin_city_id).name, places.city(r.destination_city_id).name
+    return f"{a} → {b}" if direction == "outbound" else f"{b} → {a}"
+
+
+def _trip_summary(r: TripRequest, places) -> str:
+    bits = [_route(r, "outbound", places)]
+    if r.start_date:
+        bits.append(f"{r.start_date:%d %b}" + (f" – {r.end_date:%d %b}" if r.end_date else ""))
+    t = r.travellers.total
+    bits.append(f"{t} traveller{'s' if t != 1 else ''}")
+    if r.budget_total:
+        bits.append(f"budget ₹{r.budget_total:,}")
+    return " · ".join(bits)
+
+
+def _with_notes(notes: list[str], text: str) -> str:
+    return " ".join(notes) + "\n\n" + text if notes else text
+
+
+def _stage(state: dict) -> str:
+    if state.get("status") in ("booked", "cancelled"):
+        return "booked"
+    g: Guided | None = state.get("guided")
+    pending = state.get("pending")
+    kinds = {(o.action or "").partition(":")[0] for o in pending.options} if pending else set()
+    if "plan" in kinds:
+        return "plan_mode"
+    if g is not None and g.active and kinds & GUIDED_ACTIONS:
+        return g.direction
+    if state.get("presented") is not None or state.get("awaiting_approval"):
+        return "review"
+    return g.direction if g is not None and g.active else "details"
+
+
+def _selected(state: dict) -> dict[str, Journey]:
+    g: Guided | None = state.get("guided")
+    if g is None or not g.active:
+        return {}
+    out = {}
+    for d, key in (("outbound", "outbound"), ("return", "return_")):
+        if j := _picked(state.get(key), g.picks.get(d)):
+            out[d] = j
+    return out
 
 
 def _cheapest(journeys):
@@ -717,7 +957,7 @@ def _history_note(plan: TripPlan) -> str:
 
 STATE_TYPES = [TripRequest, PendingQuestion, Relaxations, TransportOutcome, StayOutcome, TripPlan,
                OptimizationResult, DailyWeather, Coordinates, GuideTip, BookingItem, Disruption,
-               Assessment]
+               Assessment, Guided]
 
 BOOKED_NOTE = ("Your trip is booked. To change something, cancel that part (e.g. “cancel the "
                "hotel”) and I'll help you find a replacement, or say **cancel** to see refunds.")
@@ -736,16 +976,17 @@ class TripPlanner:
         self._callbacks = langchain_callbacks(ctx.settings)
 
     async def chat(self, text: str, thread_id: str | None = None,
-                   user_id: str | None = None) -> TurnResult:
+                   user_id: str | None = None, choice: int | None = None) -> TurnResult:
         result = None
-        async for item in self.chat_stream(text, thread_id, user_id):
+        async for item in self.chat_stream(text, thread_id, user_id, choice=choice):
             if isinstance(item, TurnResult):
                 result = item
         return result
 
-    async def chat_stream(self, text: str, thread_id: str | None = None, user_id: str | None = None
-                          ) -> AsyncIterator["Progress | TurnResult"]:
-        """Yields a Progress per graph step as it finishes, then the TurnResult."""
+    async def chat_stream(self, text: str, thread_id: str | None = None, user_id: str | None = None,
+                          *, choice: int | None = None) -> AsyncIterator["Progress | TurnResult"]:
+        """Yields a Progress per graph step as it finishes, then the TurnResult. `choice` is the
+        1-based option the traveller clicked; `text` is then just what the chat shows."""
         thread_id = thread_id or uuid.uuid4().hex
         config = self._config(thread_id, user_id)
         # Guardrails run before the graph: LangGraph checkpoints a turn's input before the first
@@ -765,10 +1006,11 @@ class TripPlanner:
         text = screened.text
         snapshot = await self.graph.aget_state(config)
         if snapshot.interrupts:  # paused at the approval step: this message is the answer
+            await self.graph.aupdate_state(config, {"choice": choice})
             payload: Any = Command(resume=text)
         else:
             payload = {"user_input": text, "events": None, "reply": None, "brief": None,
-                       "changes": [], "event": None}
+                       "changes": [], "event": None, "choice": choice}
         with track() as usage:
             async for p in self._stream(payload, config):
                 yield p
@@ -832,4 +1074,11 @@ class TripPlanner:
                           pending=state.get("pending"), trip_id=state.get("trip_id"),
                           status=state.get("status", "draft"),
                           awaiting_approval=bool(state.get("awaiting_approval")),
-                          bookings=state.get("bookings") or [], events=state.get("events") or [])
+                          bookings=state.get("bookings") or [], events=state.get("events") or [],
+                          stage=_stage(state), selected=_selected(state),
+                          request=state.get("request"), route=self._route(state.get("request")))
+
+    def _route(self, r: TripRequest | None) -> str | None:
+        if r is None or not r.origin_city_id or not r.destination_city_id:
+            return None
+        return _route(r, "outbound", self.ctx.providers.places)

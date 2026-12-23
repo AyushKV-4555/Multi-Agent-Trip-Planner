@@ -49,6 +49,20 @@ remembering the conversation across restarts.
 | *"no flights"* / *"no buses"* | Never used, verified by the eval across 40 trips. If nothing else exists (Jaipur → Port Blair), it asks whether to allow that mode |
 | Prices | Vary by season, festival (Diwali, Christmas–New Year, Holi), weekend, demand and how far ahead it is. The same query on the same day always gives the same price |
 
+### Choosing each step (guided booking)
+
+| Situation | What it does |
+|---|---|
+| Details complete | Asks *"Let me choose each step"* or *"Plan everything for me"* before searching |
+| Travel mode | Flight / train / bus cards with the real "from ₹" price, fastest door-to-door time and number of options; the best fit is marked |
+| Class | Saver/Flexi with cancellation rules; train classes with how many have confirmed seats; bus types |
+| Journeys | 4 per page, tagged Recommended / Cheapest / Fastest, with AVL / RAC / WL availability, "N seats left", policy, and % of budget; sort and "show more" |
+| Return | Same mode and class by default (one click to change), only journeys after the arrival |
+| Only one answer possible | Decided without asking, and said: *"Only flights run there on this route"*, a class named in the message (*"3A"*, *"flexi"*), or a single preferred mode |
+| A later change of dates or *"faster travel"* | Reopens the journey choice (mode and class kept); a hotel or pace change doesn't |
+| The replanner wants to swap a picked journey | It doesn't: it fixes around the picks or asks |
+| Cost of choosing | Card clicks are structured: no model call |
+
 ## 3. Where to stay
 
 | Situation | What it does |
@@ -210,6 +224,10 @@ These are triggered from the UI's demo controls, or from the CLI (`disrupt`).
 
 ## 16. What you see in the app
 
+- A booking-site home page: From/To with city suggestions, dates, round trip or one way,
+  traveller steppers, budget and preferred mode, or a request in plain words.
+- A progress bar (trip details → travel there → travel back → hotel & plan → review & book →
+  booked), choice cards for each step, and a "Your trip" summary of what is chosen and its cost.
 - Chat with live progress: each agent step (searching journeys, hotels, weather, tips;
   choosing the best combination; building the plan; checking it) shows as it runs, with a short
   result.

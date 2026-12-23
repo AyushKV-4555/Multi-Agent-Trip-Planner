@@ -52,7 +52,8 @@ class World:
 @asynccontextmanager
 async def world(llm: LLM | None = None, embedder=None):
     """Planner context on the configured database, with the clock pinned to TODAY."""
-    settings = get_settings().model_copy(update={"weather_provider": "climate"})
+    settings = get_settings().model_copy(update={"weather_provider": "climate",
+                                                 "guided_planning": False})
     engine = make_engine(settings.database_url)
     sessions = make_sessionmaker(engine)
     clock = FixedClock(dt.datetime.combine(TODAY, dt.time(9, 0), tzinfo=IST))

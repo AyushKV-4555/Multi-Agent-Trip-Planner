@@ -12,8 +12,12 @@ export interface Leg {
   carrier: string;
   booking_class: string | null;
   status: string | null;
+  availability: string | null;
+  confirm_probability: number;
   duration_minutes: number;
 }
+
+export interface BookingRef { kind: "flight" | "train" | "bus"; option: string; price: number }
 
 export interface Journey {
   id: string;
@@ -22,7 +26,9 @@ export interface Journey {
   total_cost: number;
   main_mode: Mode;
   risk_flags: string[];
+  score: number;
   summary: string;
+  booking_ref: BookingRef | null;
   departure: string;
   arrival: string;
   door_to_door_minutes: number;
@@ -81,15 +87,21 @@ export interface Issue {
   message: string;
 }
 
+export interface TripRequest {
+  start_date: string | null;
+  end_date: string | null;
+  travellers: { adults: number; children: number; seniors: number };
+  budget_total: number | null;
+  preferences: { style: string; pace: string; diet: string };
+  one_way: boolean;
+}
+
+export const travellerCount = (r: TripRequest | null | undefined) =>
+  r ? r.travellers.adults + r.travellers.children + r.travellers.seniors : 0;
+
 export interface TripPlan {
   version: number;
-  request: {
-    start_date: string | null;
-    end_date: string | null;
-    travellers: { adults: number; children: number; seniors: number };
-    budget_total: number | null;
-    preferences: { style: string; pace: string; diet: string };
-  };
+  request: TripRequest;
   outbound: Journey | null;
   return_journey: Journey | null;
   stay: Stay | null;
@@ -101,10 +113,22 @@ export interface TripPlan {
   assumptions: string[];
 }
 
+/** How an option is drawn as a card (absent: a plain chat chip). */
+export type Card =
+  | { kind: "plan_mode"; icon: "steps" | "magic"; summary: string; recommended?: boolean }
+  | { kind: "mode"; mode: Mode; icon: string; name: string; from_price: number; fastest_minutes: number;
+      count: number; recommended: boolean }
+  | { kind: "class"; mode: Mode; class: string; name: string; about: string; from_price: number;
+      count: number; confirmed: number; policy: string }
+  | { kind: "journey"; journey: Journey; tags: string[]; budget_pct: number | null;
+      class_name: string | null; policy: string | null }
+  | { kind: "control" };
+
 export interface Option {
   label: string;
   description: string;
   action: string | null;
+  card?: Card | null;
 }
 
 export interface Pending {
@@ -146,7 +170,14 @@ export interface Turn {
   map: MapData | null;
   usage: Partial<Usage>;  // empty for turns restored from history
   notices: string[];
+  stage: Stage;
+  selected: Partial<Record<"outbound" | "return", Journey>>;
+  request: TripRequest | null;
+  route: string | null;
 }
+
+export type Stage = "details" | "plan_mode" | "outbound" | "return" | "review" | "booked";
+export interface City { id: string; name: string; state: string }
 
 /** Language-model work behind one turn (live_calls = calls that reached the model). */
 export interface Usage { calls: number; live_calls: number; tokens: number; llm_ms: number; failed: number }
@@ -189,11 +220,11 @@ export interface ChatHandlers {
 
 /** POST a message and read the SSE stream (EventSource can't POST, so fetch + a reader). */
 export async function sendMessage(message: string, threadId: string | null, userId: string | null,
-                                  handlers: ChatHandlers = {}): Promise<Turn> {
+                                  handlers: ChatHandlers = {}, choice?: number): Promise<Turn> {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, thread_id: threadId, user_id: userId }),
+    body: JSON.stringify({ message, thread_id: threadId, user_id: userId, choice: choice ?? null }),
   });
   if (!res.ok || !res.body) await json(res);
 
@@ -224,6 +255,7 @@ export async function sendMessage(message: string, threadId: string | null, user
 
 export const getThread = (id: string) => fetch(`/api/threads/${id}`).then(json<Turn>);
 export const getTrip = (id: string) => fetch(`/api/threads/${id}/trip`).then(json<TripStatus>);
+export const getCities = () => fetch("/api/cities").then(json<City[]>);
 export const getHealth = () => fetch("/api/health").then(json<{ status: string; demo_mode: boolean }>);
 
 export const disrupt = (id: string, kind: string, component: string, delay_minutes = 0) =>

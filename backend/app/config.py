@@ -32,6 +32,9 @@ class Settings(BaseSettings):
 
     # Planner limits
     max_replans: int = 3
+    # Step-by-step booking: the traveller picks the travel mode, class and journeys (asked after
+    # the details are complete). False plans the whole trip in one go, as tests and evals expect.
+    guided_planning: bool = True
 
     # Database
     database_url: str = "postgresql+asyncpg://trip:trip@localhost:5433/tripplanner"

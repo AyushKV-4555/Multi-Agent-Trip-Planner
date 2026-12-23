@@ -120,7 +120,8 @@ async def base_ctx(sessions, clock, kb_indexed):
     from app.knowledge.embeddings import HashingEmbedder
     from app.llm.fake import ScriptedLLM
 
-    settings = get_settings().model_copy(update={"weather_provider": "climate"})
+    settings = get_settings().model_copy(update={"weather_provider": "climate",
+                                                 "guided_planning": False})
     async with httpx.AsyncClient() as http:
         ctx = await build_context(settings, sessions, clock, http, llm=ScriptedLLM(),
                                   embedder=HashingEmbedder(), narrate=False)

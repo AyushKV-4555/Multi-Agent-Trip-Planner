@@ -90,6 +90,14 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     thread_id: str | None = Field(None, pattern=ID_PATTERN)
     user_id: str | None = Field(None, pattern=ID_PATTERN)
+    choice: int | None = Field(None, ge=1, le=50, description="The option card clicked (1-based); "
+                               "`message` is then only what the chat shows")
+
+
+class CityView(BaseModel):
+    id: str
+    name: str
+    state: str
 
 
 class FaultRules(BaseModel):
@@ -177,6 +185,13 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
         return {"status": "ok" if db else "degraded", "database": db,
                 "llm": r.settings.llm_provider, "demo_mode": r.settings.demo_mode}
 
+    @app.get("/api/cities", response_model=list[CityView])
+    async def cities(request: Request) -> list[CityView]:
+        """Every city the planner knows, for the search form's suggestions."""
+        places = rt(request).planner.ctx.providers.places
+        return sorted((CityView(id=c.id, name=c.name, state=c.state) for c in places.cities.values()),
+                      key=lambda c: c.name)
+
     @app.post("/api/chat")
     async def chat(body: ChatRequest, request: Request) -> StreamingResponse:
         import uuid
@@ -192,7 +207,8 @@ def create_app(runtime_factory: RuntimeFactory = default_runtime) -> FastAPI:
         async def run() -> None:
             try:
                 await queue.put(_sse("thread", {"thread_id": thread_id}))
-                async for item in r.planner.chat_stream(body.message, thread_id, body.user_id):
+                async for item in r.planner.chat_stream(body.message, thread_id, body.user_id,
+                                                      choice=body.choice):
                     if isinstance(item, TurnResult):
                         await queue.put(_sse("result", turn_view(item, r.ctx)))
                     else:

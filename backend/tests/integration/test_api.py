@@ -1,5 +1,6 @@
 """Phase 5: the HTTP API (SSE chat, state, trip/audit, disruptions, demo faults)."""
 
+import dataclasses
 import datetime as dt
 import json
 from contextlib import asynccontextmanager
@@ -17,9 +18,9 @@ GOA = dict(origin="Lucknow", destination="Goa", start_date=dt.date(2027, 1, 15),
 
 
 @asynccontextmanager
-async def api(base_ctx, sessions, *extractions, demo=True):
-    settings = base_ctx.settings.model_copy(update={"demo_mode": demo})
-    planner = planner_with(base_ctx, scripted(*extractions))
+async def api(base_ctx, sessions, *extractions, demo=True, guided=False):
+    settings = base_ctx.settings.model_copy(update={"demo_mode": demo, "guided_planning": guided})
+    planner = planner_with(dataclasses.replace(base_ctx, settings=settings), scripted(*extractions))
 
     async def factory(stack):
         return Runtime(planner=planner, settings=settings, sessions=sessions)
@@ -40,8 +41,9 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
     return out
 
 
-async def say(client, message, thread_id=None):
-    r = await client.post("/api/chat", json={"message": message, "thread_id": thread_id})
+async def say(client, message, thread_id=None, choice=None):
+    r = await client.post("/api/chat", json={"message": message, "thread_id": thread_id,
+                                             "choice": choice})
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
     events = parse_sse(r.text)
     assert events[0][0] == "thread" and events[-1][0] in ("result", "error")
@@ -192,3 +194,27 @@ async def test_prompt_injection_is_refused_without_a_model_call(base_ctx, sessio
         assert "only help plan" in result["reply"] and result["usage"]["calls"] == 0
         assert len(c.rt.planner.ctx.llm.calls) == calls
         assert result["awaiting_approval"], "the pending plan survives the refused message"
+
+
+async def test_cities_for_the_search_form(base_ctx, sessions):
+    async with api(base_ctx, sessions) as c:
+        cities = (await c.get("/api/cities")).json()
+    names = [x["name"] for x in cities]
+    assert len(cities) >= 40 and names == sorted(names)
+    assert {"id": "goa", "name": "Goa"}.items() <= next(x for x in cities if x["id"] == "goa").items()
+
+
+async def test_guided_choices_by_card_click(base_ctx, sessions):
+    async with api(base_ctx, sessions, ex(**GOA), guided=True) as c:
+        events = await say(c, "Lucknow to Goa")
+        result = events[-1][1]
+        assert result["stage"] == "plan_mode"
+        assert [o["card"]["kind"] for o in result["pending"]["options"]] == ["plan_mode"] * 2
+        tid = result["thread_id"]
+        # Lucknow-Goa has only flights: the mode is decided and the fare is asked.
+        result = (await say(c, "Let me choose each step", tid, choice=1))[-1][1]
+        assert result["stage"] == "outbound"
+        assert result["reply"].startswith("Only flights")
+        assert {o["card"]["class"] for o in result["pending"]["options"]} == {"saver", "flexi"}
+        bad = await c.post("/api/chat", json={"message": "x", "thread_id": tid, "choice": 0})
+        assert bad.status_code == 422

@@ -55,6 +55,12 @@ class TransportRelaxation(BaseModel):
     max_cost: dict[str, int] = Field(default_factory=dict)
     max_minutes: dict[str, int] = Field(default_factory=dict)
     exclude_ids: list[str] = Field(default_factory=list, description="Journeys no longer bookable")
+    # Guided booking: the traveller chooses the mode and class, so search them all and filter.
+    only_mode: TransportMode | None = None
+    travel_class: str | None = Field(None, description="Flight fare type, train class or bus type")
+    all_classes: bool = Field(False, description="One journey per fare type / train class, not "
+                              "just the one that suits the travel style best")
+    max_options: int = MAX_OPTIONS
 
 
 class TransportOutcome(BaseModel):
@@ -80,17 +86,19 @@ class TransportAgent:
         avoid = set(request.preferences.avoid_modes)
         n_gw = 3 if relax.nearby_gateways else 2
 
+        if relax.only_mode:
+            avoid |= set(TransportMode) - {relax.only_mode}
         tasks = []
         if TransportMode.FLIGHT not in avoid:
             pairs = self._gateway_pairs(o_city, d_city, GatewayKind.AIRPORT, n_gw)
-            tasks += [self._flights(o_city, d_city, a, b, date, people, direction)
+            tasks += [self._flights(o_city, d_city, a, b, date, people, direction, relax)
                       for a, b in pairs]
         if TransportMode.TRAIN not in avoid:
             pairs = self._gateway_pairs(o_city, d_city, GatewayKind.STATION, n_gw)
             tasks += [self._trains(o_city, d_city, a, b, date, request, direction, relax)
                       for a, b in pairs]
         if TransportMode.BUS not in avoid:
-            tasks.append(self._buses(o_city, d_city, date, people, direction))
+            tasks.append(self._buses(o_city, d_city, date, people, direction, relax))
 
         results = await asyncio.gather(*tasks)
         journeys = [j for js, _ in results for j in js]
@@ -108,8 +116,8 @@ class TransportAgent:
                 notes.append(f"No {direction} option is {'cheaper' if cap_cost else 'faster'} "
                              "than the current one.")
         scored = _score(journeys, request)
-        return TransportOutcome(journeys=_diverse_top(scored, MAX_OPTIONS), notes=notes,
-                                searched_date=date)
+        top = scored[:relax.max_options] if relax.all_classes else _diverse_top(scored, relax.max_options)
+        return TransportOutcome(journeys=top, notes=notes, searched_date=date)
 
     # --------------------------------------------------------------- gateways
 
@@ -144,38 +152,44 @@ class TransportAgent:
 
     # ---------------------------------------------------------------- flights
 
-    async def _flights(self, o_city, d_city, a: Gateway, b: Gateway, date, people, direction
-                       ) -> tuple[list[Journey], list[str]]:
+    async def _flights(self, o_city, d_city, a: Gateway, b: Gateway, date, people, direction,
+                       relax: TransportRelaxation) -> tuple[list[Journey], list[str]]:
         try:
             r = await self._p.flights.search(FlightSearchQuery(
                 origin=a.code, destination=b.code, date=date, passengers=people))
         except ProviderError as e:
             return [], [f"Flight search {a.code}->{b.code} failed: {e}"]
         out = []
+        expand = relax.all_classes or relax.travel_class
         for it in r.items:
-            legs = [self._flight_leg(it, i) for i in range(len(it.segments))]
-            legs[0] = legs[0].model_copy(update={"cost": it.fares[0].total_price})
-            all_legs = self._wrap(o_city, d_city, a, b, legs, BOARDING_BUFFER_MIN["flight"], people)
-            flags = []
-            if it.self_transfer:
-                flags.append("self_transfer")
-            if it.stops:
-                flags.append("connection")
-            fare = it.fares[0]
-            ref = BookingRef(kind="flight", offer_id=it.offer_id, origin=a.code, destination=b.code,
-                             date=date, passengers=people, option=fare.fare_type.value,
-                             price=fare.total_price, starts_at=it.segments[0].departure,
-                             policy=fare.cancellation)
-            out.append(_journey(f"{it.offer_id}", direction, all_legs, TransportMode.FLIGHT, flags, ref))
+            fares = [f for f in it.fares if not relax.travel_class
+                     or f.fare_type.value == relax.travel_class] if expand else it.fares[:1]
+            for fare in fares:
+                seats = f"{it.seats_left} seats left" if it.seats_left <= 9 else None
+                legs = [self._flight_leg(it, i, fare.fare_type.value) for i in range(len(it.segments))]
+                legs[0] = legs[0].model_copy(update={"cost": fare.total_price, "availability": seats})
+                all_legs = self._wrap(o_city, d_city, a, b, legs, BOARDING_BUFFER_MIN["flight"], people)
+                flags = []
+                if it.self_transfer:
+                    flags.append("self_transfer")
+                if it.stops:
+                    flags.append("connection")
+                ref = BookingRef(kind="flight", offer_id=it.offer_id, origin=a.code, destination=b.code,
+                                 date=date, passengers=people, option=fare.fare_type.value,
+                                 price=fare.total_price, starts_at=it.segments[0].departure,
+                                 policy=fare.cancellation)
+                # The default (first) fare keeps the plain offer id, as plans saved before did.
+                jid = it.offer_id if fare is it.fares[0] else f"{it.offer_id}|{fare.fare_type.value}"
+                out.append(_journey(jid, direction, all_legs, TransportMode.FLIGHT, flags, ref))
         return out, [f"Flights {a.code}->{b.code}: {n}" for n in r.notes]
 
     @staticmethod
-    def _flight_leg(it: FlightItinerary, i: int) -> Leg:
+    def _flight_leg(it: FlightItinerary, i: int, fare_type: str | None = None) -> Leg:
         s = it.segments[i]
         return Leg(mode=TransportMode.FLIGHT, origin=s.origin, destination=s.destination,
                    departure=s.departure, arrival=s.arrival, cost=0,
                    carrier=f"{s.airline_name} {s.flight_no}", offer_id=it.offer_id,
-                   booking_class=it.fares[0].fare_type.value)
+                   booking_class=fare_type or it.fares[0].fare_type.value)
 
     # ----------------------------------------------------------------- trains
 
@@ -189,35 +203,38 @@ class TransportAgent:
             return [], [f"Train search {a.code}->{b.code} failed: {e}"]
         out = []
         for t in r.items:
-            cls = _pick_class(t, request, relax.min_confirm_probability)
-            if cls is None:
-                continue
-            leg = Leg(mode=TransportMode.TRAIN, origin=a.name, destination=b.name,
-                      departure=t.departure, arrival=t.arrival, cost=cls.total_fare,
-                      carrier=f"{t.train_no} {t.train_name}", offer_id=t.offer_id,
-                      booking_class=cls.travel_class.value, status=cls.status.value,
-                      confirm_probability=cls.confirm_probability)
-            flags = []
-            if cls.status is AvailabilityStatus.WAITLIST:
-                flags.append("waitlist")
-            if cls.status is AvailabilityStatus.RAC:
-                flags.append("rac")
-            all_legs = self._wrap(o_city, d_city, a, b, [leg], BOARDING_BUFFER_MIN["train"], people)
-            ref = BookingRef(kind="train", offer_id=t.offer_id, origin=a.code, destination=b.code,
-                             date=date, passengers=people, option=cls.travel_class.value,
-                             price=cls.total_fare, starts_at=t.departure, policy=cls.cancellation)
-            out.append(_journey(f"{t.offer_id}|{cls.travel_class.value}", direction, all_legs,
-                                TransportMode.TRAIN, flags, ref))
+            for cls in _classes_for(t, request, relax):
+                out.append(self._train_journey(o_city, d_city, a, b, t, cls, date, people, direction))
         notes = [f"Trains {a.code}->{b.code}: {n}" for n in r.notes]
         if r.items and not out:
             notes.append(f"Trains {a.code}->{b.code}: no class with a confirmed or likely-to-confirm "
                          "ticket")
         return out, notes
 
+    def _train_journey(self, o_city, d_city, a: Gateway, b: Gateway, t: TrainOption, cls, date,
+                       people: int, direction: str) -> Journey:
+        leg = Leg(mode=TransportMode.TRAIN, origin=a.name, destination=b.name,
+                  departure=t.departure, arrival=t.arrival, cost=cls.total_fare,
+                  carrier=f"{t.train_no} {t.train_name}", offer_id=t.offer_id,
+                  booking_class=cls.travel_class.value, status=cls.status.value,
+                  confirm_probability=cls.confirm_probability,
+                  availability=_availability(cls))
+        flags = []
+        if cls.status is AvailabilityStatus.WAITLIST:
+            flags.append("waitlist")
+        if cls.status is AvailabilityStatus.RAC:
+            flags.append("rac")
+        all_legs = self._wrap(o_city, d_city, a, b, [leg], BOARDING_BUFFER_MIN["train"], people)
+        ref = BookingRef(kind="train", offer_id=t.offer_id, origin=a.code, destination=b.code,
+                         date=date, passengers=people, option=cls.travel_class.value,
+                         price=cls.total_fare, starts_at=t.departure, policy=cls.cancellation)
+        return _journey(f"{t.offer_id}|{cls.travel_class.value}", direction, all_legs,
+                        TransportMode.TRAIN, flags, ref)
+
     # ------------------------------------------------------------------ buses
 
-    async def _buses(self, o_city: City, d_city: City, date, people, direction
-                     ) -> tuple[list[Journey], list[str]]:
+    async def _buses(self, o_city: City, d_city: City, date, people, direction,
+                     relax: TransportRelaxation) -> tuple[list[Journey], list[str]]:
         try:
             r = await self._p.buses.search(BusSearchQuery(
                 origin_city=o_city.id, destination_city=d_city.id, date=date, passengers=people))
@@ -225,10 +242,13 @@ class TransportAgent:
             return [], [f"Bus search failed: {e}"]
         out = []
         for b in r.items:
+            if relax.travel_class and b.bus_type.value != relax.travel_class:
+                continue
             leg = Leg(mode=TransportMode.BUS, origin=f"{o_city.name} ({b.boarding_point})",
                       destination=f"{d_city.name} ({b.dropping_point})", departure=b.departure,
                       arrival=b.arrival, cost=b.total_price, carrier=b.operator,
-                      offer_id=b.offer_id, booking_class=b.bus_type.value)
+                      offer_id=b.offer_id, booking_class=b.bus_type.value,
+                      availability=f"{b.seats_left} seats left" if b.seats_left <= 9 else None)
             flags = ["overnight"] if b.departure.date() != b.arrival.date() else []
             if b.bus_type in (BusType.NON_AC_SEATER, BusType.NON_AC_SLEEPER):
                 flags.append("non_ac")
@@ -240,6 +260,36 @@ class TransportAgent:
 
 
 # ------------------------------------------------------------------- helpers
+
+
+GUIDED_MIN_CONFIRM = 0.3  # below this a waitlist is not worth offering, even to choose from
+
+
+def _classes_for(t: TrainOption, request: TripRequest, relax: TransportRelaxation) -> list:
+    """The classes to offer for a train: the best for the travel style, or (guided booking)
+    every bookable class, or only the class the traveller chose."""
+    if not (relax.all_classes or relax.travel_class):
+        cls = _pick_class(t, request, relax.min_confirm_probability)
+        return [cls] if cls else []
+    out = []
+    for c in t.classes:
+        if relax.travel_class and c.travel_class.value != relax.travel_class:
+            continue
+        if c.status in (AvailabilityStatus.AVAILABLE, AvailabilityStatus.RAC) or (
+                c.status is AvailabilityStatus.WAITLIST and c.confirm_probability >= GUIDED_MIN_CONFIRM):
+            out.append(c)
+    return out
+
+
+def _availability(c) -> str:
+    match c.status:
+        case AvailabilityStatus.AVAILABLE:
+            return f"AVL {c.count}"
+        case AvailabilityStatus.RAC:
+            return f"RAC {c.count}"
+        case AvailabilityStatus.WAITLIST:
+            return f"WL {c.count} · {c.confirm_probability:.0%} chance"
+    return c.status.value
 
 
 def _pick_class(t: TrainOption, request: TripRequest, min_prob: float):

@@ -1,11 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, disrupt, getHealth, getThread, sendMessage, type Progress, type Turn, type Usage } from "./api";
+import { ApiError, disrupt, getHealth, getThread, sendMessage, travellerCount, type Progress, type Turn,
+         type Usage } from "./api";
 import { StepPlayer, type Step } from "./pacer";
 import { Bookings } from "./components/Bookings";
 import { Budget } from "./components/Budget";
 import { Chat, type Message } from "./components/Chat";
+import { ChoicePanel, hasCards } from "./components/ChoicePanel";
+import { SearchForm } from "./components/SearchForm";
+import { Stepper, TripSummary } from "./components/TripSummary";
 import { Itinerary } from "./components/Itinerary";
-import { day, inr } from "./format";
+import { inr } from "./format";
 
 // Leaflet is the heaviest dependency: load it only when the map tab is opened.
 const TripMap = lazy(() => import("./components/TripMap").then((m) => ({ default: m.TripMap })));
@@ -13,10 +17,10 @@ const TripMap = lazy(() => import("./components/TripMap").then((m) => ({ default
 type Tab = "itinerary" | "map" | "budget" | "bookings";
 
 const STATUS_STYLE: Record<string, string> = {
-  draft: "bg-stone-200 text-stone-700",
-  approved: "bg-sky-100 text-sky-800",
-  booked: "bg-teal-100 text-teal-800",
-  cancelled: "bg-red-100 text-red-800",
+  draft: "bg-white/15 text-white",
+  approved: "bg-sky-400/20 text-sky-100",
+  booked: "bg-emerald-400/20 text-emerald-100",
+  cancelled: "bg-red-400/25 text-red-100",
 };
 
 function userId(): string {
@@ -97,7 +101,7 @@ export default function App() {
       });
   }, []);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, choice?: number) => {
     setMessages((m) => [...m, { role: "user", text }]);
     setBusy(true);
     setLive([]);
@@ -110,7 +114,7 @@ export default function App() {
           if ((p.state ?? "done") === "done") steps.push(p);
           player.push(p);
         },
-      });
+      }, choice);
       await player.drained();  // let the steps play out before the answer appears
       setTurn(t);
       const usage = t.usage?.calls !== undefined ? (t.usage as Usage) : undefined;
@@ -157,78 +161,150 @@ export default function App() {
   };
 
   const plan = turn?.plan ?? null;
-  const travellers = plan ? plan.request.travellers.adults + plan.request.travellers.children + plan.request.travellers.seniors : 0;
+  const travellers = travellerCount(turn?.request ?? plan?.request);
+  const started = messages.length > 0 || !!turn;
+  const cards = !!turn?.pending && hasCards(turn.pending);
+  const oneWay = !!turn?.request && (turn.request.one_way || (!!turn.request.start_date && !turn.request.end_date));
 
   return (
-    <div className="flex h-screen flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-stone-200 bg-white px-5 py-3">
-        <div className="flex items-center gap-3">
-          <span className="text-xl">🧭</span>
-          <div>
-            <h1 className="text-sm font-semibold leading-tight">Trip Planner</h1>
-            <p className="text-xs text-stone-500">Plans, books and looks after one trip in India</p>
-          </div>
-        </div>
-        {plan && turn?.map && (
+    <div className="flex h-screen flex-col bg-slate-50 text-slate-800">
+      <header className="flex items-center justify-between gap-4 bg-slate-900 px-5 py-3 text-white">
+        <button onClick={newTrip} disabled={busy} className="flex items-center gap-2.5 text-left">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500 text-lg">🧭</span>
+          <span>
+            <span className="block text-base font-semibold leading-tight tracking-tight">Trip Planner</span>
+            <span className="block text-[11px] text-slate-400">Trip planning &amp; booking · India</span>
+          </span>
+        </button>
+        {started && turn?.route && (
           <div className="hidden items-center gap-3 text-sm md:flex">
-            <span className="font-semibold">{turn.map.origin.name} → {turn.map.destination.name}</span>
-            {plan.request.start_date && plan.request.end_date && (
-              <span className="text-stone-500">{day(plan.request.start_date)} – {day(plan.request.end_date)}</span>
-            )}
-            <span className="text-stone-500">{travellers} {travellers === 1 ? "traveller" : "travellers"}</span>
-            <span className="font-semibold tabular-nums">{inr(plan.costs.total)}</span>
-            <span className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">v{plan.version}</span>
-            <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[turn.status]}`}>{turn.status}</span>
+            <span className="font-medium">{turn.route}</span>
+            {travellers > 0 && <span className="text-slate-400">{travellers} {travellers === 1 ? "traveller" : "travellers"}</span>}
+            {plan && <span className="font-semibold tabular-nums">{inr(plan.costs.total)}</span>}
+            {plan && <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[turn.status]}`}>{turn.status}</span>}
           </div>
         )}
-        <button onClick={newTrip} disabled={busy}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:border-stone-500 disabled:opacity-40">
-          New trip
-        </button>
+        <div className="flex items-center gap-2">
+          {demo && <span className="hidden rounded bg-amber-400/20 px-2 py-0.5 text-[11px] text-amber-200 sm:inline">Demo suppliers</span>}
+          {started && (
+            <button onClick={newTrip} disabled={busy}
+              className="rounded-lg border border-white/25 px-3 py-1.5 text-sm hover:bg-white/10 disabled:opacity-40">
+              New search
+            </button>
+          )}
+        </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="flex min-h-0 flex-1 flex-col border-stone-200 lg:max-w-[520px] lg:border-r">
-          <Chat messages={messages} busy={busy} live={live} pending={turn?.pending ?? null}
-            awaitingApproval={!!turn?.awaiting_approval} onSend={send} />
-        </section>
+      {!started ? (
+        <SearchForm onSearch={(t) => send(t)} busy={busy} />
+      ) : (
+        <>
+          <Stepper turn={turn} oneWay={oneWay} />
+          <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <section className="min-h-0 flex-1 overflow-y-auto p-5">
+              {cards ? (
+                <ChoicePanel pending={turn!.pending!} busy={busy} live={live} travellers={travellers}
+                  onChoose={(label, n) => send(label, n)} />
+              ) : plan ? (
+                <PlanView turn={turn!} tab={tab} setTab={setTab} demo={demo} busy={busy}
+                  refreshKey={refreshKey} onDisrupt={onDisrupt} onApprove={() => send("approve")} />
+              ) : (
+                <Waiting busy={busy} live={live} question={turn?.pending?.text ?? null} />
+              )}
+            </section>
 
-        <section className="flex min-h-0 flex-1 flex-col bg-stone-50">
-          {plan ? (
-            <>
-              <nav className="flex gap-1 border-b border-stone-200 bg-white px-4">
-                {(["itinerary", "map", "budget", "bookings"] as Tab[]).map((t) => (
-                  <button key={t} onClick={() => setTab(t)}
-                    className={`border-b-2 px-3 py-2.5 text-sm capitalize ${tab === t ? "border-teal-700 font-medium text-teal-800" : "border-transparent text-stone-500 hover:text-stone-800"}`}>
-                    {t}
-                    {t === "bookings" && turn!.bookings.length > 0 && (
-                      <span className="ml-1 rounded-full bg-teal-700 px-1.5 text-xs text-white">{turn!.bookings.length}</span>
-                    )}
-                  </button>
-                ))}
-              </nav>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5">
-                {tab === "itinerary" && <Itinerary plan={plan} changes={turn!.changes} />}
-                {tab === "map" && turn!.map && (
-                  <Suspense fallback={<p className="text-sm text-stone-500">Loading map…</p>}>
-                    <TripMap key={`${turn!.thread_id}-${plan.version}`} data={turn!.map} />
-                  </Suspense>
-                )}
-                {tab === "budget" && <Budget plan={plan} bookings={turn!.bookings} />}
-                {tab === "bookings" && (
-                  <Bookings turn={turn!} demo={demo} busy={busy} refreshKey={refreshKey} onDisrupt={onDisrupt} />
-                )}
+            <aside className="flex min-h-0 flex-col border-slate-200 bg-slate-50 lg:w-[420px] lg:border-l">
+              {turn && (turn.route || plan) && <TripSummary turn={turn} />}
+              <div className="min-h-0 flex-1">
+                <Chat messages={messages} busy={busy} live={live} pending={turn?.pending ?? null}
+                  awaitingApproval={!!turn?.awaiting_approval} onSend={send} />
               </div>
-            </>
-          ) : (
-            <div className="m-auto max-w-sm p-8 text-center text-sm text-stone-500">
-              <div className="mb-3 text-3xl">🗺️</div>
-              Your plan will appear here: journeys, hotel, a day-by-day itinerary on a map, the budget,
-              and your bookings once you approve.
+            </aside>
+          </main>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Waiting({ busy, live, question }: { busy: boolean; live: { label: string; done: boolean }[]; question: string | null }) {
+  const running = live.find((s) => !s.done);
+  return (
+    <div className="mx-auto mt-16 max-w-md text-center">
+      {busy ? (
+        <>
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
+          <p className="mt-4 text-sm font-medium text-slate-700">{running ? `${running.label}…` : "Reading your request…"}</p>
+        </>
+      ) : (
+        <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <div className="text-3xl">💬</div>
+          <p className="mt-2 text-sm font-medium text-slate-800">{question ?? "Tell me about your trip in the chat."}</p>
+          <p className="mt-1 text-xs text-slate-500">Reply in the chat. Your options will show up here as soon as I have what I need.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PlanViewProps {
+  turn: Turn;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  demo: boolean;
+  busy: boolean;
+  refreshKey: number;
+  onDisrupt: (kind: string, component: string, delay?: number) => void;
+  onApprove: () => void;
+}
+
+function PlanView({ turn, tab, setTab, demo, busy, refreshKey, onDisrupt, onApprove }: PlanViewProps) {
+  const plan = turn.plan!;
+  return (
+    <div className="mx-auto max-w-5xl">
+      {turn.awaiting_approval && (
+        <div className="mb-4 flex flex-wrap items-center gap-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-teal-600">
+          <div className="flex-1">
+            <div className="text-sm font-semibold text-slate-900">Review your trip</div>
+            <div className="text-xs text-slate-500">
+              Nothing is booked yet. Approve to book everything together, or tell the assistant what to change.
             </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[11px] uppercase tracking-wide text-slate-500">Trip total</div>
+            <div className="text-xl font-bold tabular-nums">{inr(plan.costs.total)}</div>
+          </div>
+          <button onClick={onApprove} disabled={busy}
+            className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-600 disabled:opacity-50">
+            Approve &amp; book
+          </button>
+        </div>
+      )}
+      <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+        <nav className="flex gap-1 border-b border-slate-200 px-4">
+          {(["itinerary", "map", "budget", "bookings"] as Tab[]).map((t) => (
+            <button key={t} onClick={() => setTab(t)}
+              className={`border-b-2 px-3 py-2.5 text-sm capitalize ${tab === t ? "border-teal-700 font-medium text-teal-800" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+              {t}
+              {t === "bookings" && turn.bookings.length > 0 && (
+                <span className="ml-1 rounded-full bg-teal-700 px-1.5 text-xs text-white">{turn.bookings.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="p-5">
+          {tab === "itinerary" && <Itinerary plan={plan} changes={turn.changes} />}
+          {tab === "map" && turn.map && (
+            <Suspense fallback={<p className="text-sm text-slate-500">Loading map…</p>}>
+              <TripMap key={`${turn.thread_id}-${plan.version}`} data={turn.map} />
+            </Suspense>
           )}
-        </section>
-      </main>
+          {tab === "budget" && <Budget plan={plan} bookings={turn.bookings} />}
+          {tab === "bookings" && (
+            <Bookings turn={turn} demo={demo} busy={busy} refreshKey={refreshKey} onDisrupt={onDisrupt} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }

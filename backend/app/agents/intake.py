@@ -210,7 +210,13 @@ class IntakeAgent:
 
     async def handle(self, *, user_text: str, history: list[Message], request: TripRequest,
                      travellers_confirmed: bool, pending: PendingQuestion | None,
-                     today: dt.date, has_plan: bool = False) -> IntakeResult:
+                     today: dt.date, has_plan: bool = False, choice: int | None = None
+                     ) -> IntakeResult:
+        if choice is not None and pending and 1 <= choice <= len(pending.options):
+            # A click on an option card: the answer is already structured, so no model call.
+            return await self._resolve(TripDetailsExtraction(intent=Intent.PLAN_TRIP,
+                                                             selected_option=choice),
+                                       user_text, request, travellers_confirmed, pending, today)
         system = SYSTEM_PROMPT.format(
             today=today.isoformat(), weekday=today.strftime("%A"), has_plan="yes" if has_plan else "no",
             known=_known_summary(request, travellers_confirmed), pending=_pending_text(pending))
@@ -228,7 +234,11 @@ class IntakeAgent:
                                     travellers_confirmed=travellers_confirmed, pending=pending,
                                     reply=LLM_DOWN)
         ex = correct_short_reply(ex, user_text, pending, has_plan)
+        return await self._resolve(ex, user_text, request, travellers_confirmed, pending, today)
 
+    async def _resolve(self, ex: TripDetailsExtraction, user_text: str, request: TripRequest,
+                       travellers_confirmed: bool, pending: PendingQuestion | None,
+                       today: dt.date) -> IntakeResult:
         # An option that stands for an action (accept a new price, confirm a cancellation, pick a
         # replacement train...) is resolved here; the graph carries it out.
         actions = [o.action for o in pending.options] if pending else []

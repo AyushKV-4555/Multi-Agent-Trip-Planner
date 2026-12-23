@@ -18,8 +18,21 @@ docker compose up --build     # first start: migrate, seed, index (~2 min); then
 
 ## The walkthrough
 
-**1. A real request (1 min).** Click the first example: *"4 days in Goa from Lucknow from 15
-Jan, 2 adults, budget 90k"*.
+**0. Choosing each step (2 min).** On the home page, search Mumbai → Goa, 15–18 Jan, 2 adults,
+₹60,000, then pick **Let me choose each step**.
+- Travel mode cards show the real "from" price and the fastest time for each. Pick **Train**.
+  Class cards show how many trains have confirmed seats and the cancellation rule. Pick **AC
+  3-tier**.
+- Journey cards show times, door-to-door duration, availability (AVL / RAC / WL), the policy,
+  and the share of the budget. **Journey details** shows the taxi legs. Pick one.
+- The return is the same mode and class and leaves after you arrive. Pick it; the hotel and
+  the itinerary are planned around your picks.
+- *Point:* "It never decides for you where there's a real choice. A step with one possible answer
+  is skipped and the reply says why. Card clicks are structured, so choosing costs no model
+  calls."
+
+**1. A real request (1 min).** Click **New search**, then the first example: *"4 days in Goa from
+Mumbai from 15 Jan, 2 adults, budget 90k"*. Pick **Plan everything for me**.
 - Progress streams live: transport, hotel, weather and guide tips are searched in parallel, then
   optimise → itinerary → validate.
 - Open **What I did** under the reply: every step, plus the model usage, e.g. *3 model calls ·

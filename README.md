@@ -12,6 +12,22 @@ weather, budget trade-offs, and changes after booking.
 > suites gating CI, optional Langfuse tracing, and one-command Docker deployment.
 > The original sequential prototype is kept in [`legacy/`](legacy/) for comparison.
 
+**You choose each step.** Like a booking site, the app asks before it decides. After the trip
+details, it asks *"Let me choose each step"* or *"Plan everything for me"*. Step by step:
+- **Travel mode.** Flight, train or bus, each with its real "from ₹" price and fastest time.
+- **Class.** Saver or Flexi fares with their cancellation rules; SL, 3A, 2A, 1A, CC or EC with
+  seat availability; or the bus type.
+- **Journey.** Cards with times, duration, AVL/RAC/WL availability, the policy, and the price
+  as a share of the budget. They can be sorted by recommended, cheapest or fastest, with more on
+  demand.
+- **Return.** Defaults to the same mode and class, and only shows journeys that leave after
+  the traveller arrives.
+
+The picks are locked: the hotel, itinerary and replanner work around them. Card clicks are sent
+as structured choices, so choosing costs no model calls. Steps with only one possible answer are
+skipped and the reply says why: *"Only flights run there on this route"*, or a class the
+traveller already named (*"3A"*).
+
 ## Quick start
 
 ```bash
@@ -28,13 +44,14 @@ and the [eval report](docs/EVALS.md) shows how well it works.
 
 ```mermaid
 flowchart LR
-    UI["React UI<br/>chat · itinerary · map · budget · bookings"] -- "SSE /api/chat" --> API
+    UI["React UI<br/>search · choice cards · itinerary · map · budget · bookings"] -- "SSE /api/chat" --> API
     subgraph API["FastAPI"]
         G["guardrails<br/>PII redaction · injection refusal"] --> RL["rate limit ·<br/>one turn per thread"]
     end
     API --> P
     subgraph P["LangGraph planner (checkpointed per conversation)"]
-        I[intake] --> S["parallel search<br/>transport · stay · weather · tips"] --> O[optimise] --> IT[itinerary] --> V[validate]
+        I[intake] --> CH["choose (guided)<br/>mode · class · journey"] --> S
+        I --> S["parallel search<br/>transport · stay · weather · tips"] --> O[optimise] --> IT[itinerary] --> V[validate]
         V -- errors --> R["replan<br/>(supervisor)"] --> S
         V -- ok --> A["approval<br/>interrupt()"] --> B["book (saga)"]
         B --> C["cancel · disruptions · rebook"]

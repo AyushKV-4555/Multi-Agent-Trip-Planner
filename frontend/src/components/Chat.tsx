@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Pending, Progress, Usage } from "../api";
 import { stepDetail, type Step } from "../pacer";
+import { hasCards } from "./ChoicePanel";
 
 export interface Message {
   role: "user" | "assistant" | "system";
@@ -30,7 +31,7 @@ interface Props {
   live: Step[];
   pending: Pending | null;
   awaitingApproval: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, choice?: number) => void;
 }
 
 export function Chat({ messages, busy, live, pending, awaitingApproval, onSend }: Props) {
@@ -100,10 +101,10 @@ export function Chat({ messages, busy, live, pending, awaitingApproval, onSend }
         <div ref={end} />
       </div>
 
-      {!busy && pending?.options.length ? (
+      {!busy && pending?.options.length && !hasCards(pending) ? (
         <div className="flex flex-wrap gap-2 border-t border-stone-200 bg-stone-50 px-4 py-2">
           {pending.options.map((o, i) => (
-            <button key={i} onClick={() => send(String(i + 1))} title={o.description}
+            <button key={i} onClick={() => onSend(o.label, i + 1)} title={o.description}
               className="rounded-lg border border-teal-700 bg-white px-3 py-1 text-left text-sm text-teal-800 hover:bg-teal-700 hover:text-white">
               {i + 1}. {o.label}
             </button>
@@ -128,7 +129,7 @@ export function Chat({ messages, busy, live, pending, awaitingApproval, onSend }
       <form className="flex gap-2 border-t border-stone-200 bg-white p-3"
         onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} disabled={busy} maxLength={2000}
-          placeholder={busy ? "Working on it…" : "Message the planner"}
+          placeholder={busy ? "Working on it…" : "Ask anything or tell me what to change"}
           className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-teal-600 disabled:bg-stone-100" />
         <button disabled={busy || !text.trim()}
           className="rounded-lg bg-stone-800 px-4 text-sm font-medium text-white disabled:opacity-40">
