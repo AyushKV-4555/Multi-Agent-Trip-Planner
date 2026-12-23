@@ -27,8 +27,9 @@ docker compose up --build     # first start: migrate, seed, index (~2 min); then
   and the share of the budget. **Journey details** shows the taxi legs. Pick one.
 - The return is the same mode and class and leaves after you arrive. Pick it; the hotel and
   the itinerary are planned around your picks.
-- *Point:* "It never decides for you where there's a real choice. A step with one possible answer
-  is skipped and the reply says why. Card clicks are structured, so choosing costs no model
+- *Point:* "It never decides for you where there's a real choice. A mode with nothing that day
+  says why and offers the nearest dates (try Kolkata → Kanyakumari on 16 Jan: no trains that
+  Saturday). Card clicks are structured, so choosing costs no model
   calls."
 
 **1. A real request (1 min).** Click **New search**, then the first example: *"4 days in Goa from

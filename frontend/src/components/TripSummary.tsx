@@ -79,7 +79,9 @@ export function TripSummary({ turn }: { turn: Turn }) {
   const r = turn.request ?? plan?.request;
   const n = travellerCount(r);
   const route = turn.route;
-  const chosen = (out?.total_cost ?? 0) + (back?.total_cost ?? 0);
+  const chosen = (out?.total_cost ?? 0) + (back?.total_cost ?? 0) + (plan?.stay?.total_cost ?? 0);
+  // A plan that couldn't be costed (no hotel yet) has a zero total: show what is chosen.
+  const costed = !!plan && plan.costs.total > 0;
   return (
     <div className="border-b border-slate-200 bg-white px-4 py-3">
       <div className="flex items-baseline justify-between">
@@ -101,10 +103,10 @@ export function TripSummary({ turn }: { turn: Turn }) {
         )}
       </div>
       <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-2 text-sm">
-        <span className="font-medium">{plan ? "Trip total (est.)" : "Chosen so far"}</span>
-        <span className="text-base font-bold tabular-nums">{inr(plan ? plan.costs.total : chosen)}</span>
+        <span className="font-medium">{costed ? "Trip total (est.)" : "Chosen so far"}</span>
+        <span className="text-base font-bold tabular-nums">{inr(costed ? plan!.costs.total : chosen)}</span>
       </div>
-      {plan?.costs.budget ? (
+      {costed && plan?.costs.budget ? (
         <div className={`text-right text-xs ${plan.costs.remaining !== null && plan.costs.remaining < 0 ? "text-red-600" : "text-emerald-700"}`}>
           {plan.costs.remaining !== null && plan.costs.remaining < 0
             ? `${inr(-plan.costs.remaining)} over your ${inr(plan.costs.budget)} budget`

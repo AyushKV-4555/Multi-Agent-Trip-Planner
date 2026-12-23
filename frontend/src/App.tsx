@@ -180,7 +180,7 @@ export default function App() {
           <div className="hidden items-center gap-3 text-sm md:flex">
             <span className="font-medium">{turn.route}</span>
             {travellers > 0 && <span className="text-slate-400">{travellers} {travellers === 1 ? "traveller" : "travellers"}</span>}
-            {plan && <span className="font-semibold tabular-nums">{inr(plan.costs.total)}</span>}
+            {plan && plan.costs.total > 0 && <span className="font-semibold tabular-nums">{inr(plan.costs.total)}</span>}
             {plan && <span className={`rounded px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[turn.status]}`}>{turn.status}</span>}
           </div>
         )}

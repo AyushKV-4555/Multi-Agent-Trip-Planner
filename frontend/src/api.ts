@@ -116,8 +116,9 @@ export interface TripPlan {
 /** How an option is drawn as a card (absent: a plain chat chip). */
 export type Card =
   | { kind: "plan_mode"; icon: "steps" | "magic"; summary: string; recommended?: boolean }
-  | { kind: "mode"; mode: Mode; icon: string; name: string; from_price: number; fastest_minutes: number;
-      count: number; recommended: boolean }
+  | { kind: "mode"; mode: Mode; icon: string; name: string; from_price?: number; fastest_minutes?: number;
+      count: number; recommended?: boolean; available: boolean; reason?: string }
+  | { kind: "redate"; mode: Mode | null; date: string; from_price: number; label: string }
   | { kind: "class"; mode: Mode; class: string; name: string; about: string; from_price: number;
       count: number; confirmed: number; policy: string }
   | { kind: "journey"; journey: Journey; tags: string[]; budget_pct: number | null;

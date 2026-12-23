@@ -29,7 +29,7 @@ remembering the conversation across restarts.
 | Money in Indian formats: *"40k"*, *"1.5 lakh"*, *"15k per person"*, *"no budget"* | Normalised to a group total in rupees |
 | Preferences: *"no flights"*, *"we like trains"*, *"4-star at least"*, *"near the beach"*, *"luxury"*, *"relaxed pace"*, *"vegetarian/Jain"*, *"we love history"* | Become constraints on search, hotel choice and the itinerary |
 | Past dates, end date before start, origin equal to destination | Politely rejected, with the reason |
-| A city outside the 44 covered (e.g. *"Delhi to Paris"*, *"Atlantis"*) | Says it doesn't cover that place (it plans trips between 44 Indian cities), and suggests the closest match if the name looks like a typo |
+| A city outside the 56 covered (e.g. *"Delhi to Paris"*, *"Atlantis"*) | Says it doesn't cover that place (it plans trips between 56 Indian cities), and suggests the closest match if the name looks like a typo |
 | *"hi"*, *"thanks"* | Friendly reply explaining what it can do |
 | Off-topic: *"what's the capital of France?"* | Declines and steers back to trip planning |
 
@@ -54,13 +54,17 @@ remembering the conversation across restarts.
 | Situation | What it does |
 |---|---|
 | Details complete | Asks *"Let me choose each step"* or *"Plan everything for me"* before searching |
-| Travel mode | Flight / train / bus cards with the real "from ₹" price, fastest door-to-door time and number of options; the best fit is marked |
+| Travel mode | Always asked (unless you named a mode). Flight / train / bus cards with the real "from ₹" price, fastest door-to-door time and number of options; the best fit is marked |
+| A mode with nothing on that day | Shown as *Not available* with the reason (*"None on Sat 16 Jan"*) and the nearest days that have it (*"Mon 18 Jan from ₹3,040"*); one click moves that journey to the new date |
+| Nothing at all on that day | Offers the nearest days with any journey instead of failing |
 | Class | Saver/Flexi with cancellation rules; train classes with how many have confirmed seats; bus types |
 | Journeys | 4 per page, tagged Recommended / Cheapest / Fastest, with AVL / RAC / WL availability, "N seats left", policy, and % of budget; sort and "show more" |
 | Return | Same mode and class by default (one click to change), only journeys after the arrival |
-| Only one answer possible | Decided without asking, and said: *"Only flights run there on this route"*, a class named in the message (*"3A"*, *"flexi"*), or a single preferred mode |
+| Already said in the message | A class (*"3A"*, *"flexi"*) or a single preferred mode is used without asking, and the reply says so |
 | A later change of dates or *"faster travel"* | Reopens the journey choice (mode and class kept); a hotel or pace change doesn't |
-| The replanner wants to swap a picked journey | It doesn't: it fixes around the picks or asks |
+| The replanner wants to swap a picked journey | It doesn't: it fixes the hotel or activities around the picks, or asks. A full hotel is reported as a hotel problem, never as "no way back" |
+| Picked journeys alone cost more than the budget | Asks about the budget at once (raise it, shorten the trip, budget style), without rounds of hotel replanning |
+| No room sleeps the whole group (family rooms sold out in a peak week) | Offers one more ordinary room, and says so |
 | Cost of choosing | Card clicks are structured: no model call |
 
 ## 3. Where to stay
@@ -254,7 +258,7 @@ These are triggered from the UI's demo controls, or from the CLI (`disrupt`).
 
 ## 18. Deliberate limits
 
-- **India only, 44 cities.** Metros, heritage, beach and hill destinations.
+- **India only, 56 cities.** Metros, heritage, beach and hill destinations.
 - **One trip at a time, one destination per trip.** No multi-city itineraries.
 - **Groups up to 9 adults, 6 children and 6 seniors.**
 - **Mock suppliers and payments.** Realistic schedules, pricing, availability and failures,

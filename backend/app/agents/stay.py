@@ -68,10 +68,14 @@ class StayAgent:
         notes: list[str] = []
         offers: dict[str, HotelOffer] = {}
         try:
-            for sort in (HotelSort.PRICE, HotelSort.RATING):
-                r = await self._p.hotels.search(HotelSearchQuery(**base, sort=sort))
-                notes += r.notes
-                offers.update({o.offer_id: o for o in r.items if o.hotel.stars <= hi})
+            await self._search(base, hi, offers, notes)
+            if not offers and rooms < request.travellers.total:
+                # Family rooms go first in peak weeks; one more ordinary room usually works,
+                # as a booking site would offer.
+                await self._search({**base, "rooms": rooms + 1}, hi, offers, notes)
+                if offers:
+                    notes.append(f"No single room for all {request.travellers.total} of you is "
+                                 f"free, so these are {rooms + 1} rooms.")
         except ProviderError as e:
             return StayOutcome(notes=[f"Hotel search failed: {e}"])
 
@@ -89,6 +93,13 @@ class StayAgent:
         candidates = _score(choices, request, focus)
         candidates.sort(key=lambda c: -c.score)
         return StayOutcome(candidates=candidates[:MAX_CANDIDATES], notes=list(dict.fromkeys(notes)))
+
+    async def _search(self, base: dict, hi: int, offers: dict[str, HotelOffer],
+                      notes: list[str]) -> None:
+        for sort in (HotelSort.PRICE, HotelSort.RATING):
+            r = await self._p.hotels.search(HotelSearchQuery(**base, sort=sort))
+            notes += r.notes
+            offers.update({o.offer_id: o for o in r.items if o.hotel.stars <= hi})
 
     @staticmethod
     def _choice(o: HotelOffer, request: TripRequest, focus) -> StayChoice:

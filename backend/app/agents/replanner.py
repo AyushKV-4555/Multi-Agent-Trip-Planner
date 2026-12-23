@@ -142,9 +142,12 @@ class Replanner:
         self._clock = clock
 
     async def decide(self, plan: TripPlan, relax: Relaxations, attempts: int, max_attempts: int,
-                     selection: OptimizationResult | None) -> ReplanOutcome:
+                     selection: OptimizationResult | None, locked: frozenset[str] = frozenset()
+                     ) -> ReplanOutcome:
+        """`locked`: components the traveller chose themselves; no fix may re-search them."""
         errors = plan.errors
         allowed = applicable_actions(errors, relax, plan.request) if attempts < max_attempts else []
+        allowed = [a for a in allowed if not ACTION_DIRTY[a] & locked]
         if not allowed:
             question = await self.build_question(plan, selection)
             return ReplanOutcome(action=RecoveryAction.ASK_USER, relax=relax, question=question)

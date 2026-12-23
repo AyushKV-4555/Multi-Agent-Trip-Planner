@@ -76,7 +76,7 @@ STATE_REGION = {
     "Karnataka": "south", "Kerala": "south", "Tamil Nadu": "south", "Telangana": "south",
     "Andhra Pradesh": "south", "Puducherry": "south",
     "West Bengal": "east", "Odisha": "east", "Assam": "northeast", "Sikkim": "northeast",
-    "Andaman and Nicobar Islands": "east",
+    "Andaman and Nicobar Islands": "east", "Meghalaya": "northeast",
 }
 BUS_FARE_PER_KM = {"non_ac_seater": 1.1, "non_ac_sleeper": 1.5, "ac_seater": 1.6,
                    "volvo_ac": 2.1, "ac_sleeper": 2.4}
@@ -129,11 +129,13 @@ def _pick_days(rng: random.Random, n: int) -> list[int]:
 # --------------------------------------------------------------------------- gateways
 
 
-def build_gateways(ref: Reference) -> list[dict]:
+def build_gateways(ref: Reference, only: set[str] | None = None) -> list[dict]:
     """Own airport/station plus nearby ones reachable by road (for towns without them)."""
     rows: list[dict] = []
     terrain_of = {c.id: c.terrain for c in ref.cities}
     for city in ref.cities:
+        if only is not None and city.id not in only:
+            continue
         if city.terrain is Terrain.ISLAND:
             candidates_ap = [city.airport] if city.airport else []
             candidates_st: list[RefStation] = []
@@ -196,8 +198,13 @@ def build_flights(rng: random.Random, ref: Reference) -> list[dict]:
             hub = by_code[p].size is AirportSize.HUB
             pairs[tuple(sorted((small, p)))] = rng.randint(1, 2) if hub else 1
 
-    flights: list[dict] = []
     counters = {code: rng.randint(1, 4) * 100 + 1 for code, *_ in AIRLINES}
+    return _flight_rows(rng, by_code, pairs, counters)
+
+
+def _flight_rows(rng: random.Random, by_code: dict[str, RefAirport],
+                 pairs: dict[tuple[str, str], int], counters: dict[str, int]) -> list[dict]:
+    flights: list[dict] = []
     for (x, y), freq in sorted(pairs.items()):
         for origin, dest in ((x, y), (y, x)):
             a, b = by_code[origin], by_code[dest]
@@ -270,30 +277,34 @@ def _departure_for(rng: random.Random, ttype: str, rail_km: float) -> int:
     return rng.randint(300, 1350)
 
 
-def build_trains(rng: random.Random, ref: Reference) -> list[dict]:
-    city_name = {c.id: c.name for c in ref.cities}
-    names = {s.code: city_name.get(s.city_id, s.name) if s.city_id else s.name
-             for s in ref.stations}
-    st = {s.code: s for s in ref.stations}
-    next_no = dict(TRAIN_NO_START)
-    trains: list[dict] = []
+class _Trains:
+    """Adds trains in both directions, numbering each type's services in sequence."""
 
-    def add_pair(ttype: str, a: RefStation, b: RefStation, rail_km: float,
+    def __init__(self, rng: random.Random, ref: Reference, next_no: dict[str, int]) -> None:
+        city_name = {c.id: c.name for c in ref.cities}
+        self.names = {s.code: city_name.get(s.city_id, s.name) if s.city_id else s.name
+                      for s in ref.stations}
+        self.rng, self.next_no, self.rows = rng, next_no, []
+
+    def add_pair(self, ttype: str, a: RefStation, b: RefStation, rail_km: float,
                  days: list[int] | None = None) -> None:
-        no = next_no[ttype]
-        next_no[ttype] += 2
+        rng = self.rng
+        no = self.next_no[ttype]
+        self.next_no[ttype] += 2
         d = days or ALL_DAYS
-        trains.append(_train_row(rng, no, ttype, a, b, names, rail_km,
-                                 _departure_for(rng, ttype, rail_km), d))
-        trains.append(_train_row(rng, no + 1, ttype, b, a, names, rail_km,
-                                 _departure_for(rng, ttype, rail_km), d))
+        self.rows.append(_train_row(rng, no, ttype, a, b, self.names, rail_km,
+                                    _departure_for(rng, ttype, rail_km), d))
+        self.rows.append(_train_row(rng, no + 1, ttype, b, a, self.names, rail_km,
+                                    _departure_for(rng, ttype, rail_km), d))
 
-    for a, b in itertools.combinations(ref.stations, 2):
+    def pair(self, a: RefStation, b: RefStation) -> None:
+        """The regular network rule for one station pair."""
+        rng, add_pair = self.rng, self.add_pair
         if a.code in EXPLICIT_ONLY_STATIONS or b.code in EXPLICIT_ONLY_STATIONS:
-            continue
+            return
         rail_km = _dist(a, b) * 1.25
         if rail_km < 120 or rail_km > 2800:
-            continue
+            return
         both_major = a.code in MAJOR_STATIONS and b.code in MAJOR_STATIONS
         one_major = (a.code in MAJOR_STATIONS) != (b.code in MAJOR_STATIONS)
         both_big = a.code in BIG_STATIONS and b.code in BIG_STATIONS
@@ -305,7 +316,7 @@ def build_trains(rng: random.Random, ref: Reference) -> list[dict]:
         elif rail_km <= 1400 and rng.random() < (0.6 if rail_km < 600 else 0.28):
             count = rng.randint(1, 2)
         else:
-            continue
+            return
 
         types: list[str] = []
         if both_big and rail_km <= 750:
@@ -318,13 +329,19 @@ def build_trains(rng: random.Random, ref: Reference) -> list[dict]:
             daily = i == 0 or both_major or rng.random() < 0.4
             add_pair(ttype, a, b, rail_km, None if daily else _pick_days(rng, rng.randint(2, 5)))
 
+
+def build_trains(rng: random.Random, ref: Reference) -> list[dict]:
+    st = {s.code: s for s in ref.stations}
+    t = _Trains(rng, ref, dict(TRAIN_NO_START))
+    for a, b in itertools.combinations(ref.stations, 2):
+        t.pair(a, b)
     # Hand-written services for hill railways and their feeder stations.
-    add_pair("shatabdi", st["NDLS"], st["KLK"], 300)
-    add_pair("superfast", st["NDLS"], st["KLK"], 300)
-    add_pair("toy_train", st["KLK"], st["SML"], 96)
-    add_pair("toy_train", st["KLK"], st["SML"], 96)
-    add_pair("superfast", st["MAS"], st["MTP"], 530)
-    return trains
+    t.add_pair("shatabdi", st["NDLS"], st["KLK"], 300)
+    t.add_pair("superfast", st["NDLS"], st["KLK"], 300)
+    t.add_pair("toy_train", st["KLK"], st["SML"], 96)
+    t.add_pair("toy_train", st["KLK"], st["SML"], 96)
+    t.add_pair("superfast", st["MAS"], st["MTP"], 530)
+    return t.rows
 
 
 # ------------------------------------------------------------------------------ buses
@@ -341,24 +358,39 @@ def _central_area(city: RefCity) -> str:
 def build_buses(rng: random.Random, ref: Reference) -> list[dict]:
     cities = [c for c in ref.cities if c.terrain is not Terrain.ISLAND]
     no_rail_air = {c.id for c in cities if c.airport is None and c.station is None}
-    pairs: dict[tuple[str, str], int] = {}
     by_id = {c.id: c for c in cities}
+    pairs = _bus_pairs(rng, cities, no_rail_air, itertools.combinations(cities, 2))
+    _road_only_links(rng, pairs, cities, no_rail_air, sorted(no_rail_air))
+    for key in SEASONAL_BUSES:
+        pairs[key] = 2
+    return _bus_rows(rng, pairs, by_id, 1)
 
-    for a, b in itertools.combinations(cities, 2):
+
+SEASONAL_BUSES = {("leh", "manali"): [6, 7, 8, 9], ("leh", "srinagar"): [5, 6, 7, 8, 9, 10]}
+
+
+def _bus_pairs(rng: random.Random, cities: list[RefCity], no_rail_air: set[str],
+               combos) -> dict[tuple[str, str], int]:
+    pairs: dict[tuple[str, str], int] = {}
+    for a, b in combos:
         if "leh" in (a.id, b.id):
-            continue  # Leh is reachable by road only via the two seasonal highways below
+            continue  # Leh is reachable by road only via the two seasonal highways
         rk = road_km(_dist(a, b), a.terrain, b.terrain)
         if rk < 80 or rk > 750:
             continue
         touristy = bool({a.id, b.id} & no_rail_air) or "metro" in (a.tier, b.tier)
         p = 0.85 if rk <= 400 else (0.55 if touristy else 0.3)
         if rng.random() < p:
-            # Metro <-> road-only hill/beach town is a busy tourist corridor.
             busy = "metro" in (a.tier, b.tier) and bool({a.id, b.id} & no_rail_air)
             pairs[(a.id, b.id)] = rng.randint(3, 4) if busy else rng.randint(1, 4)
+    return pairs
 
-    # Every road-only town gets buses to its three nearest non-road-only cities.
-    for cid in sorted(no_rail_air):
+
+def _road_only_links(rng: random.Random, pairs: dict[tuple[str, str], int], cities: list[RefCity],
+                     no_rail_air: set[str], towns: list[str]) -> None:
+    """Every road-only town gets buses to its three nearest non-road-only cities."""
+    by_id = {c.id: c for c in cities}
+    for cid in towns:
         c = by_id[cid]
         others = sorted((road_km(_dist(c, o), c.terrain, o.terrain), o.id) for o in cities
                         if o.id != cid and o.id not in no_rail_air and o.id != "leh")
@@ -366,12 +398,11 @@ def build_buses(rng: random.Random, ref: Reference) -> list[dict]:
             if rk <= 750:
                 pairs.setdefault(tuple(sorted((cid, oid))), rng.randint(2, 4))
 
-    seasonal = {("leh", "manali"): [6, 7, 8, 9], ("leh", "srinagar"): [5, 6, 7, 8, 9, 10]}
-    for key in seasonal:
-        pairs[key] = 2
 
+def _bus_rows(rng: random.Random, pairs: dict[tuple[str, str], int], by_id: dict[str, RefCity],
+              route_id: int) -> list[dict]:
+    seasonal = SEASONAL_BUSES
     buses: list[dict] = []
-    route_id = 1
     for (x, y), n_ops in sorted(pairs.items()):
         months = seasonal.get((x, y)) or seasonal.get((y, x)) or ALL_MONTHS
         for o_id, d_id in ((x, y), (y, x)):
@@ -404,6 +435,100 @@ def build_buses(rng: random.Random, ref: Reference) -> list[dict]:
                 })
                 route_id += 1
     return buses
+
+
+# ------------------------------------------------------------------------- extension
+
+# Long-distance expresses (Delhi-Kerala, Kolkata-Kanyakumari...): a major terminal to any
+# station up to this rail distance gets at least one train, often not daily (as in reality).
+LONG_DISTANCE_KM = 3700
+
+
+def _long_distance(t: _Trains, rng: random.Random, stations: list[RefStation],
+                   served: set[frozenset[str]]) -> None:
+    for a, b in itertools.combinations(stations, 2):
+        if a.code in EXPLICIT_ONLY_STATIONS or b.code in EXPLICIT_ONLY_STATIONS:
+            continue
+        if (a.code in MAJOR_STATIONS) == (b.code in MAJOR_STATIONS):
+            continue  # exactly one major terminal
+        if frozenset((a.code, b.code)) in served:
+            continue
+        rail_km = _dist(a, b) * 1.25
+        if rail_km < 2300 or rail_km > LONG_DISTANCE_KM:
+            continue
+        both_big = a.code in BIG_STATIONS and b.code in BIG_STATIONS
+        ttype = "rajdhani" if both_big and rng.random() < 0.5 else (
+            "superfast" if rng.random() < 0.6 else "express")
+        days = None if rng.random() < 0.35 else _pick_days(rng, rng.randint(2, 4))
+        t.add_pair(ttype, a, b, rail_km, days)
+        served.add(frozenset((a.code, b.code)))
+
+
+def extend_network(rng: random.Random, ref: Reference, net: NetworkData) -> NetworkData:
+    """Add cities_added.json destinations and long-distance trains to a v2 network.
+
+    Runs after the original generation with its own random stream, so every original row is
+    unchanged; new rows get ids and numbers after the existing ones.
+    """
+    new_cities = {c.id for c in ref.cities if c.added}
+    new_ap = [a for a in ref.airports if a.added]
+    new_st = [s for s in ref.stations if s.added]
+    net.airports += [{"code": a.code, "name": a.name, "city_id": a.city_id, "lat": a.lat,
+                      "lon": a.lon, "size": a.size.value} for a in new_ap]
+    net.stations += [{"code": s.code, "name": s.name, "city_id": s.city_id, "lat": s.lat,
+                      "lon": s.lon} for s in new_st]
+    net.gateways += build_gateways(ref, only=new_cities)
+
+    # Flights: small airports to their hand-picked partners, others by the usual frequencies.
+    by_code = {a.code: a for a in ref.airports}
+    pairs: dict[tuple[str, str], int] = {}
+    old_ap = [a for a in ref.airports if not a.added]
+    for a in new_ap:
+        if a.size is AirportSize.SMALL:
+            for p in ref.small_airport_routes.get(a.code, []):
+                hub = by_code[p].size is AirportSize.HUB
+                pairs[tuple(sorted((a.code, p)))] = rng.randint(1, 2) if hub else 1
+            continue
+        for b in old_ap + new_ap:
+            if b.code == a.code or b.size is AirportSize.SMALL:
+                continue
+            f = _flight_frequency(rng, a, b, _dist(a, b))
+            if f:
+                pairs[tuple(sorted((a.code, b.code)))] = f
+    counters: dict[str, int] = {}
+    for f in net.flights:
+        code = f["airline_code"]
+        counters[code] = max(counters.get(code, 0), int(f["flight_no"][len(code):]) + 3)
+    net.flights += _flight_rows(rng, by_code, pairs, counters)
+
+    # Trains: new stations follow the regular rules; then the long-distance pass for all.
+    next_no = dict(TRAIN_NO_START)
+    for row in net.trains:
+        ttype = row["train_type"]
+        next_no[ttype] = max(next_no[ttype], int(row["train_no"]) + 1 + int(row["train_no"]) % 2)
+    t = _Trains(rng, ref, next_no)
+    old_st = [s for s in ref.stations if not s.added]
+    for a in new_st:
+        for b in old_st:
+            t.pair(a, b)
+    for a, b in itertools.combinations(new_st, 2):
+        t.pair(a, b)
+    served = {frozenset((r["origin"], r["destination"])) for r in net.trains + t.rows}
+    _long_distance(t, rng, list(ref.stations), served)
+    net.trains += t.rows
+
+    # Buses: pairs that involve a new city, plus links for new road-only towns.
+    cities = [c for c in ref.cities if c.terrain is not Terrain.ISLAND]
+    no_rail_air = {c.id for c in cities if c.airport is None and c.station is None}
+    combos = [(a, b) for a, b in itertools.combinations(cities, 2)
+              if a.id in new_cities or b.id in new_cities]
+    bus_pairs = _bus_pairs(rng, cities, no_rail_air, combos)
+    _road_only_links(rng, bus_pairs, cities, no_rail_air, sorted(no_rail_air & new_cities))
+    existing = {(b["origin_city"], b["destination_city"]) for b in net.buses}
+    bus_pairs = {k: v for k, v in bus_pairs.items() if k not in existing}
+    next_id = max((b["id"] for b in net.buses), default=0) + 1
+    net.buses += _bus_rows(rng, bus_pairs, {c.id: c for c in cities}, next_id)
+    return net
 
 
 # ------------------------------------------------------------------------------- all

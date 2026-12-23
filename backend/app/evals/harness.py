@@ -34,7 +34,7 @@ TODAY = dt.date(2026, 12, 22)
 EVALS_DIR = Path(__file__).resolve().parent
 CASES = EVALS_DIR / "cases"
 RECORDINGS = EVALS_DIR / "recordings"
-DATASET_FINGERPRINT = "d3d0a1b2dbf80275"  # seed 42, generator v2: what the recordings were made on
+DATASET_FINGERPRINT = "0abfec9daf65f26e"  # seed 42, generator v3: what the recordings were made on
 
 
 @dataclass

@@ -15,6 +15,7 @@ weather, budget trade-offs, and changes after booking.
 **You choose each step.** Like a booking site, the app asks before it decides. After the trip
 details, it asks *"Let me choose each step"* or *"Plan everything for me"*. Step by step:
 - **Travel mode.** Flight, train or bus, each with its real "from ₹" price and fastest time.
+  A mode with nothing that day shows why, plus the nearest dates that have it.
 - **Class.** Saver or Flexi fares with their cancellation rules; SL, 3A, 2A, 1A, CC or EC with
   seat availability; or the bus type.
 - **Journey.** Cards with times, duration, AVL/RAC/WL availability, the policy, and the price
@@ -24,9 +25,8 @@ details, it asks *"Let me choose each step"* or *"Plan everything for me"*. Step
   the traveller arrives.
 
 The picks are locked: the hotel, itinerary and replanner work around them. Card clicks are sent
-as structured choices, so choosing costs no model calls. Steps with only one possible answer are
-skipped and the reply says why: *"Only flights run there on this route"*, or a class the
-traveller already named (*"3A"*).
+as structured choices, so choosing costs no model calls. A mode or class the traveller already
+named (*"by train"*, *"3A"*) is used without asking, and the reply says so.
 
 ## Quick start
 
@@ -411,15 +411,19 @@ averages after that, or whenever the API is down. Weather is advisory, so it nev
 
 | | |
 |---|---|
-| 44 cities | Metros, heritage and beach destinations, and hill towns. Aliases and renames resolve (Bangalore, Bombay, Sri Vijaya Puram→Port Blair) |
-| 138 areas | Real neighbourhoods with tags (`beach`, `old_city`, `near_station`, `houseboat`…) for "stay near X" |
-| 36 airports, ~1,090 flights | 5 fictional airlines (budget and full-service), hubs, one-stop and self-transfer connections, seasonal airports (Jaisalmer only Oct–Mar) |
-| 38 stations, ~960 trains | Rajdhani, Shatabdi, Vande Bharat, Superfast, toy trains. Classes SL/3A/2A/1A/CC/EC, RAC/waitlist, 60-day booking window |
-| ~650 bus routes | Regional operators. Every road-only hill town is connected, and the Leh highways are seasonal |
-| ~550 hotels, ~1,490 room types | Fictional names. Hostels to 5★, resorts, heritage havelis, houseboats, desert camps. Refundable and non-refundable rates |
-| ~50 travel guides | Wikivoyage pages for every destination plus rail travel, cuisine and permit regions, about 2,200 passages (`data/reference/guides.json`). Text by Wikivoyage contributors, CC BY-SA 4.0 |
-| 307 attractions | Real sights with opening hours, closed days, seasons, fees and durations (`data/reference/attractions.json`). Hand-compiled; check the details before relying on them |
+| 56 cities | Metros, heritage and beach destinations, and hill towns, including Shillong (Meghalaya), Nainital, Mussoorie, Dharamshala, Kodaikanal, Khajuraho, Kanyakumari, Mahabaleshwar, Aurangabad (Ajanta–Ellora), Puri, Tirupati and Gokarna. Aliases and renames resolve (Bangalore, Bombay, Sri Vijaya Puram→Port Blair, Meghalaya→Shillong) |
+| 174 areas | Real neighbourhoods with tags (`beach`, `old_city`, `near_station`, `houseboat`…) for "stay near X" |
+| 42 airports, ~1,170 flights | 5 fictional airlines (budget and full-service), hubs, one-stop and self-transfer connections, seasonal airports (Jaisalmer only Oct–Mar) |
+| 48 stations, ~1,440 trains | Rajdhani, Shatabdi, Vande Bharat, Superfast, toy trains, and long-distance expresses (Delhi–Kerala, Kolkata–Kanyakumari…), often not daily. Classes SL/3A/2A/1A/CC/EC, RAC/waitlist, 60-day booking window |
+| ~960 bus routes | Regional operators. Every road-only hill town is connected, and the Leh highways are seasonal |
+| ~970 hotels, ~2,600 room types | Fictional names. Hostels to 5★, resorts, heritage havelis, houseboats, desert camps. Refundable and non-refundable rates |
+| ~50 travel guides | Wikivoyage pages for the original 44 destinations (not yet the 12 added ones) plus rail travel, cuisine and permit regions, about 2,200 passages (`data/reference/guides.json`). Text by Wikivoyage contributors, CC BY-SA 4.0 |
+| 385 attractions | Real sights with opening hours, closed days, seasons, fees and durations (`data/reference/attractions.json`). Hand-compiled; check the details before relying on them |
 | Climate normals | 5-year monthly averages per city from Open-Meteo history (`data/reference/climate_normals.json`) |
+
+The 12 added destinations, the long-distance trains and the extra hotels in small towns come from
+a second generation pass with its own random stream (generator v3): every original row is
+unchanged, so recorded evals still replay.
 
 Towns without an airport or railway (Manali, Rishikesh, Darjeeling, Ooty, Munnar, Coorg…) are reached
 through computed **gateways**: the nearest airports and stations, with road distance and drive time.

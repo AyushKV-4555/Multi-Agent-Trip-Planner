@@ -211,10 +211,15 @@ async def test_guided_choices_by_card_click(base_ctx, sessions):
         assert result["stage"] == "plan_mode"
         assert [o["card"]["kind"] for o in result["pending"]["options"]] == ["plan_mode"] * 2
         tid = result["thread_id"]
-        # Lucknow-Goa has only flights: the mode is decided and the fare is asked.
+        # Lucknow-Goa has only flights, but the mode step is still shown: trains and buses
+        # appear as unavailable, with the reason.
         result = (await say(c, "Let me choose each step", tid, choice=1))[-1][1]
         assert result["stage"] == "outbound"
-        assert result["reply"].startswith("Only flights")
+        modes = {o["card"]["mode"]: o["card"] for o in result["pending"]["options"]
+                 if o["card"]["kind"] == "mode"}
+        assert modes["flight"]["available"] and not modes["train"]["available"]
+        assert modes["train"]["reason"] and not modes["bus"]["available"]
+        result = (await say(c, "Flight", tid, choice=1))[-1][1]
         assert {o["card"]["class"] for o in result["pending"]["options"]} == {"saver", "flexi"}
         bad = await c.post("/api/chat", json={"message": "x", "thread_id": tid, "choice": 0})
         assert bad.status_code == 422

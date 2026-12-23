@@ -6,13 +6,16 @@
         class       Saver/Flexi, SL/3A/2A/1A/CC/EC, or the bus type, with availability
         journey     3-4 options as cards (recommended, cheapest, fastest), "show more", sort
 
-One search per direction covers every mode and class; the steps only filter it. A step with a
-single possibility (one mode runs on the route, or the traveller already said "3A") is decided
-without asking, and the reply says so. Choices are locked: the replanner never overrides them.
+One search per direction covers every mode and class; the steps only filter it. The mode step
+is always shown (unless the traveller named a mode): a mode with nothing on the chosen day is
+shown as unavailable, with the nearest dates that have it. A class the traveller already named
+("3A") is used without asking, and the reply says so. Choices are locked: the replanner never
+overrides them.
 
 This module builds the questions; app/graph/planner.py runs the steps.
 """
 
+import datetime as dt
 import re
 from typing import Literal
 
@@ -32,6 +35,7 @@ MODE_INFO = {
     TransportMode.TRAIN: ("Train", "🚆"),
     TransportMode.BUS: ("Bus", "🚌"),
 }
+PLURAL = {TransportMode.FLIGHT: "flights", TransportMode.TRAIN: "trains", TransportMode.BUS: "buses"}
 # Order shown in the class step, cheapest kind first.
 CLASS_INFO: dict[str, tuple[str, str]] = {
     "saver": ("Economy Saver", "The lowest fare"),
@@ -141,7 +145,22 @@ def modes_available(journeys: list[Journey]) -> list[TransportMode]:
     return out
 
 
-def mode_question(journeys: list[Journey], direction: str, route: str) -> PendingQuestion:
+Alternatives = dict[TransportMode, list[tuple[dt.date, int]]]  # mode -> (date, from price)
+
+
+def redate_option(direction: str, mode: TransportMode | None, day: dt.date, price: int
+                  ) -> ChoiceOption:
+    name = MODE_INFO[mode][0] if mode else "Travel"
+    leg = "there" if direction == "outbound" else "back"
+    return ChoiceOption(
+        label=f"{name} {leg} on {day:%a %d %b} (from ₹{price:,})",
+        action=f"redate:{direction}:{mode.value if mode else 'any'}:{day.isoformat()}",
+        card={"kind": "redate", "mode": mode.value if mode else None, "date": day.isoformat(),
+              "from_price": price, "label": f"{day:%a %d %b}"})
+
+
+def mode_question(journeys: list[Journey], direction: str, route: str, date: dt.date,
+                  unavailable: Alternatives | None = None) -> PendingQuestion:
     modes = modes_available(journeys)
     options = []
     for i, mode in enumerate(modes):
@@ -155,7 +174,17 @@ def mode_question(journeys: list[Journey], direction: str, route: str) -> Pendin
                         f"{len(js)} option{'s' if len(js) != 1 else ''}",
             card={"kind": "mode", "mode": mode.value, "icon": icon, "name": name,
                   "from_price": cheapest, "fastest_minutes": fastest, "count": len(js),
-                  "recommended": i == 0}))
+                  "recommended": i == 0 and len(modes) > 1, "available": True}))
+    for mode, alts in (unavailable or {}).items():
+        name, icon = MODE_INFO[mode]
+        reason = (f"None on {date:%a %d %b}" if alts else
+                  f"No {PLURAL[mode]} on this route in the days around {date:%d %b}")
+        options.append(ChoiceOption(
+            label=f"{name} (not available)", action=f"mode:{direction}:{mode.value}",
+            description=reason + (": try " + ", ".join(f"{d:%d %b}" for d, _ in alts) if alts else ""),
+            card={"kind": "mode", "mode": mode.value, "icon": icon, "name": name, "count": 0,
+                  "available": False, "reason": reason}))
+        options += [redate_option(direction, mode, d, p) for d, p in alts]
     leg = "there" if direction == "outbound" else "back"
     return PendingQuestion(kind=PendingKind.CHOICE, options=options,
                            text=f"How would you like to travel {leg} ({route})?")
@@ -246,7 +275,7 @@ def journey_question(pool: list[Journey], g: Guided, direction: str, budget: int
     leg = "there" if direction == "outbound" else "back"
     first = ranked[0]
     noun = MODE_INFO.get(first.main_mode, (first.main_mode.value,))[0].lower()
-    found = f"{len(ranked)} {noun}{'s' if len(ranked) != 1 else ''} found"
+    found = f"{len(ranked)} {PLURAL.get(first.main_mode, noun) if len(ranked) != 1 else noun} found"
     if len(ranked) > PAGE:
         found += f", showing {g.page * PAGE + 1}–{g.page * PAGE + len(page)}"
     return PendingQuestion(kind=PendingKind.CHOICE, options=options,

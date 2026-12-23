@@ -59,8 +59,17 @@ def test_unknown_city_has_no_match(resolver: CityResolver) -> None:
     assert resolver.resolve("").best is None
 
 
+@pytest.mark.parametrize("name,city_id", [
+    ("Meghalaya", "shillong"), ("Cherrapunji", "shillong"), ("Nainital", "nainital"),
+    ("McLeod Ganj", "dharamshala"), ("Ajanta Ellora", "aurangabad"), ("Kodai", "kodaikanal"),
+    ("Tirumala", "tirupati"), ("Konark", "puri"),
+])
+def test_added_destinations_resolve(resolver, name, city_id):
+    assert resolver.resolve(name).best.city.id == city_id
+
+
 @pytest.mark.parametrize("unsupported", [
-    "Patna", "Prayagraj", "Dubai", "London", "Kodaikanal", "Nainital", "Gokarna", "Pushkar",
+    "Patna", "Prayagraj", "Dubai", "London", "Kasol", "Lansdowne", "Hampta", "Pushkar",
 ])
 def test_unsupported_cities_do_not_resolve_to_a_wrong_city(
         resolver: CityResolver, unsupported: str) -> None:

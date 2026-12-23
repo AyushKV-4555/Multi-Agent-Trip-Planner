@@ -156,15 +156,23 @@ def _amenities(rng: random.Random, city: RefCity, area: RefArea, stars: int,
     return sorted(a)
 
 
-def build_hotels(rng: random.Random, ref: Reference, area_ids: dict[tuple[str, str], int]
-                 ) -> tuple[list[dict], list[dict]]:
+# Extension pass (generator v3): more properties in small and medium towns, where 10-12 hotels
+# sold out too easily in peak weeks (real hill and beach towns have hundreds).
+EXTRA_HOTELS_PER_TIER = {"small": 8, "medium": 5}
+
+
+def build_hotels(rng: random.Random, ref: Reference, area_ids: dict[tuple[str, str], int],
+                 hotel_id: int = 1, room_id: int = 1, counts: dict[str, int] | None = None,
+                 taken: dict[str, list[str]] | None = None) -> tuple[list[dict], list[dict]]:
+    """`counts`: hotels per city id (default: by tier). `taken`: existing names per city, whose
+    words are not reused."""
     hotels: list[dict] = []
     rooms: list[dict] = []
-    hotel_id = 1
-    room_id = 1
 
     for city in ref.cities:
-        n = HOTELS_PER_TIER[city.tier]
+        n = counts[city.id] if counts is not None else HOTELS_PER_TIER[city.tier]
+        if n == 0:
+            continue
         star_list = [_stars(rng, city.tier) for _ in range(n)]
         n_areas = min(len(city.areas), n)
         # One hotel per area first, matched to the area's character...
@@ -184,7 +192,8 @@ def build_hotels(rng: random.Random, ref: Reference, area_ids: dict[tuple[str, s
         for stars in star_list[n_areas:]:
             area_idx.append(_area_for(rng, city.areas, stars))
 
-        words = rng.sample(WORDS, n)
+        used = (taken or {}).get(city.id, [])
+        words = rng.sample([w for w in WORDS if not any(w in name for name in used)], n)
         used_types: set[str] = set()
         for stars, ai, word in zip(star_list, area_idx, words, strict=True):
             area = city.areas[ai]

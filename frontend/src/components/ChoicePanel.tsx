@@ -21,6 +21,7 @@ export function ChoicePanel({ pending, busy, live, travellers, onChoose }: Props
   const cards = opts.filter(({ o }) => o.card && o.card.kind !== "control");
   const controls = opts.filter(({ o }) => o.card?.kind === "control");
   const kind = cards[0]?.o.card?.kind;
+  const redates = cards.filter(({ o }) => o.card?.kind === "redate");
   const sorts = controls.filter(({ o }) => o.action?.startsWith("sort:"));
   const others = controls.filter(({ o }) => !o.action?.startsWith("sort:"));
   const running = live.find((s) => !s.done);
@@ -54,7 +55,32 @@ export function ChoicePanel({ pending, busy, live, travellers, onChoose }: Props
         )}
         {kind === "mode" && (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map(({ o, n }) => <ModeCard key={n} card={o.card as ModeCardT} onPick={() => pick(o, n)} />)}
+            {cards.filter(({ o }) => o.card?.kind === "mode").map(({ o, n }) => {
+              const card = o.card as ModeCardT;
+              const dates = redates.filter(({ o: r }) => (r.card as RedateCardT).mode === card.mode);
+              return <ModeCard key={n} card={card} onPick={() => pick(o, n)}
+                dates={dates.map(({ o: r, n: rn }) => ({ card: r.card as RedateCardT, onPick: () => pick(r, rn) }))} />;
+            })}
+          </div>
+        )}
+        {kind === "redate" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {redates.map(({ o, n }) => {
+              const c = o.card as RedateCardT;
+              return (
+                <button key={n} onClick={() => pick(o, n)}
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-teal-600">
+                  <span>
+                    <span className="block font-semibold text-slate-900">{c.label}</span>
+                    <span className="text-xs text-slate-500">Journeys available</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-[11px] uppercase tracking-wide text-slate-500">from</span>
+                    <span className="font-bold tabular-nums">{inr(c.from_price)}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
         {kind === "class" && (
@@ -101,6 +127,7 @@ const currentSort = (others: string[]) => {
 };
 
 type ModeCardT = Extract<Card, { kind: "mode" }>;
+type RedateCardT = Extract<Card, { kind: "redate" }>;
 type ClassCardT = Extract<Card, { kind: "class" }>;
 type JourneyCardT = Extract<Card, { kind: "journey" }>;
 
@@ -133,7 +160,37 @@ function PlanModeCard({ o, onPick }: { o: Option; onPick: () => void }) {
   );
 }
 
-function ModeCard({ card, onPick }: { card: ModeCardT; onPick: () => void }) {
+function ModeCard({ card, onPick, dates }: {
+  card: ModeCardT; onPick: () => void; dates: { card: RedateCardT; onPick: () => void }[];
+}) {
+  if (!card.available) {
+    return (
+      <div className="flex flex-col rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5">
+        <div className="flex items-center justify-between">
+          <span className="text-3xl opacity-40 grayscale">{card.icon}</span>
+          <Badge tone="slate">Not available</Badge>
+        </div>
+        <div className="mt-2 text-lg font-semibold text-slate-500">{card.name}</div>
+        <div className="text-sm text-slate-500">{card.reason}</div>
+        {dates.length > 0 ? (
+          <div className="mt-4">
+            <div className="text-[11px] uppercase tracking-wide text-slate-500">Available on</div>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {dates.map(({ card: d, onPick: go }) => (
+                <button key={d.date} onClick={go}
+                  className="rounded-lg border border-teal-700 bg-white px-3 py-1.5 text-left text-sm text-teal-800 hover:bg-teal-50">
+                  <span className="font-semibold">{d.label}</span>
+                  <span className="ml-1 text-xs text-slate-500">from {inr(d.from_price)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 text-xs text-slate-400">No nearby dates either</div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col rounded-xl border bg-white p-5 shadow-sm ${card.recommended ? "border-teal-600 ring-1 ring-teal-600" : "border-slate-200"}`}>
       <div className="flex items-center justify-between">
@@ -141,11 +198,11 @@ function ModeCard({ card, onPick }: { card: ModeCardT; onPick: () => void }) {
         {card.recommended && <Badge>Best for you</Badge>}
       </div>
       <div className="mt-2 text-lg font-semibold">{card.name}</div>
-      <div className="text-sm text-slate-500">{card.count} option{card.count === 1 ? "" : "s"} · fastest {duration(card.fastest_minutes)}</div>
+      <div className="text-sm text-slate-500">{card.count} option{card.count === 1 ? "" : "s"} · fastest {duration(card.fastest_minutes ?? 0)}</div>
       <div className="mt-4 flex items-end justify-between">
         <div>
           <div className="text-[11px] uppercase tracking-wide text-slate-500">from</div>
-          <div className="text-xl font-bold tabular-nums">{inr(card.from_price)}</div>
+          <div className="text-xl font-bold tabular-nums">{inr(card.from_price ?? 0)}</div>
         </div>
         <button onClick={onPick} className={SELECT}>Select</button>
       </div>

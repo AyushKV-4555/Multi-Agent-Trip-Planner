@@ -1,0 +1,137 @@
+{
+  "_note": "Destinations added after the first dataset (generator v3). Same schema as cities.json. Their transport, hotels and long-distance trains are generated in a separate pass with their own random stream, so the original cities' data is unchanged. Coordinates approximate.",
+  "cities": [
+    {"id": "shillong", "name": "Shillong", "state": "Meghalaya", "lat": 25.5788, "lon": 91.8933, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "nature", "waterfalls"], "season": "northeast", "cost_index": 0.95,
+     "aliases": ["Meghalaya", "Cherrapunji", "Cherrapunjee", "Sohra", "Mawlynnong", "SHL"],
+     "airport": {"code": "SHL", "name": "Shillong Airport (Umroi)", "lat": 25.7036, "lon": 91.9787, "size": "small"},
+     "station": null,
+     "areas": [
+       {"name": "Police Bazaar", "lat": 25.5745, "lon": 91.8826, "tags": ["central", "shopping", "budget"]},
+       {"name": "Laitumkhrah", "lat": 25.569, "lon": 91.895, "tags": ["cafes", "quiet"]},
+       {"name": "Upper Shillong", "lat": 25.553, "lon": 91.855, "tags": ["quiet", "scenic", "upscale"]}
+     ]},
+    {"id": "nainital", "name": "Nainital", "state": "Uttarakhand", "lat": 29.3803, "lon": 79.4636, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "lake", "nature"], "season": "hill_north", "cost_index": 1.05,
+     "aliases": ["Naini Tal", "Bhimtal", "Kathgodam"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Mall Road", "lat": 29.387, "lon": 79.457, "tags": ["central", "shopping", "lake"]},
+       {"name": "Tallital", "lat": 29.378, "lon": 79.463, "tags": ["budget", "lake"]},
+       {"name": "Mallital", "lat": 29.395, "lon": 79.453, "tags": ["quiet", "hill_view", "upscale"]}
+     ]},
+    {"id": "mussoorie", "name": "Mussoorie", "state": "Uttarakhand", "lat": 30.4598, "lon": 78.0644, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "nature"], "season": "hill_north", "cost_index": 1.1,
+     "aliases": ["Landour", "Queen of the Hills"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Mall Road", "lat": 30.4565, "lon": 78.073, "tags": ["central", "shopping"]},
+       {"name": "Landour", "lat": 30.456, "lon": 78.096, "tags": ["quiet", "scenic", "cafes"]},
+       {"name": "Kulri Bazaar", "lat": 30.459, "lon": 78.062, "tags": ["budget", "central"]}
+     ]},
+    {"id": "dharamshala", "name": "Dharamshala", "state": "Himachal Pradesh", "lat": 32.219, "lon": 76.3234, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "spiritual", "adventure"], "season": "hill_north", "cost_index": 1.0,
+     "aliases": ["Dharamsala", "McLeod Ganj", "Mcleodganj", "Kangra", "DHM"],
+     "airport": {"code": "DHM", "name": "Kangra Airport (Gaggal)", "lat": 32.1651, "lon": 76.2634, "size": "small"},
+     "station": null,
+     "areas": [
+       {"name": "McLeod Ganj", "lat": 32.2426, "lon": 76.3213, "tags": ["backpacker", "cafes", "spiritual"]},
+       {"name": "Dharamkot", "lat": 32.25, "lon": 76.33, "tags": ["quiet", "mountain_view", "yoga"]},
+       {"name": "Kotwali Bazaar", "lat": 32.219, "lon": 76.322, "tags": ["central", "budget", "shopping"]}
+     ]},
+    {"id": "kodaikanal", "name": "Kodaikanal", "state": "Tamil Nadu", "lat": 10.2381, "lon": 77.4892, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "lake", "nature"], "season": "hill_south", "cost_index": 1.0,
+     "aliases": ["Kodai"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Kodai Lake", "lat": 10.2335, "lon": 77.488, "tags": ["lake", "scenic", "central"]},
+       {"name": "Anna Salai", "lat": 10.238, "lon": 77.492, "tags": ["central", "budget", "shopping"]},
+       {"name": "Observatory Road", "lat": 10.232, "lon": 77.466, "tags": ["quiet", "upscale"]}
+     ]},
+    {"id": "khajuraho", "name": "Khajuraho", "state": "Madhya Pradesh", "lat": 24.8318, "lon": 79.9199, "tier": "small", "terrain": "plain",
+     "tags": ["heritage"], "season": "plains_west", "cost_index": 0.85,
+     "aliases": ["Khajuraho Temples", "HJR"],
+     "airport": {"code": "HJR", "name": "Khajuraho Airport", "lat": 24.8172, "lon": 79.9186, "size": "small"},
+     "station": {"code": "KURJ", "name": "Khajuraho", "lat": 24.795, "lon": 79.945},
+     "areas": [
+       {"name": "Western Group", "lat": 24.852, "lon": 79.921, "tags": ["heritage", "central", "budget"]},
+       {"name": "Jain Temples Road", "lat": 24.845, "lon": 79.933, "tags": ["quiet"]},
+       {"name": "Airport Road", "lat": 24.825, "lon": 79.92, "tags": ["upscale", "resort"]}
+     ]},
+    {"id": "kanyakumari", "name": "Kanyakumari", "state": "Tamil Nadu", "lat": 8.0883, "lon": 77.5385, "tier": "small", "terrain": "coastal",
+     "tags": ["beach", "spiritual"], "season": "south_coastal", "cost_index": 0.85,
+     "aliases": ["Cape Comorin", "Kanniyakumari"],
+     "airport": null,
+     "station": {"code": "CAPE", "name": "Kanyakumari", "lat": 8.088, "lon": 77.546},
+     "areas": [
+       {"name": "Sunset Point", "lat": 8.08, "lon": 77.539, "tags": ["sea_view", "scenic"]},
+       {"name": "Beach Road", "lat": 8.086, "lon": 77.545, "tags": ["central", "budget", "near_station"]},
+       {"name": "Vivekanandapuram", "lat": 8.096, "lon": 77.556, "tags": ["quiet", "spiritual"]}
+     ]},
+    {"id": "mahabaleshwar", "name": "Mahabaleshwar", "state": "Maharashtra", "lat": 17.9237, "lon": 73.6586, "tier": "small", "terrain": "hill",
+     "tags": ["hill", "nature", "food"], "season": "hill_south", "cost_index": 1.1,
+     "aliases": ["Panchgani", "Mahabaleshwar Panchgani"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Main Market", "lat": 17.925, "lon": 73.656, "tags": ["central", "shopping", "budget"]},
+       {"name": "Venna Lake", "lat": 17.93, "lon": 73.672, "tags": ["lake", "scenic"]},
+       {"name": "Panchgani", "lat": 17.925, "lon": 73.8, "tags": ["quiet", "hill_view"]}
+     ]},
+    {"id": "aurangabad", "name": "Aurangabad", "state": "Maharashtra", "lat": 19.8762, "lon": 75.3433, "tier": "medium", "terrain": "plain",
+     "tags": ["heritage"], "season": "plains_west", "cost_index": 0.9,
+     "aliases": ["Chhatrapati Sambhajinagar", "Sambhajinagar", "Ajanta", "Ellora", "Ajanta Ellora", "IXU"],
+     "airport": {"code": "IXU", "name": "Aurangabad Airport", "lat": 19.8627, "lon": 75.3981, "size": "medium"},
+     "station": {"code": "AWB", "name": "Aurangabad", "lat": 19.865, "lon": 75.32},
+     "areas": [
+       {"name": "Station Road", "lat": 19.87, "lon": 75.32, "tags": ["near_station", "budget", "central"]},
+       {"name": "CIDCO", "lat": 19.878, "lon": 75.364, "tags": ["business", "upscale"]},
+       {"name": "Old City", "lat": 19.895, "lon": 75.32, "tags": ["old_city", "heritage", "food"]}
+     ]},
+    {"id": "puri", "name": "Puri", "state": "Odisha", "lat": 19.8135, "lon": 85.8312, "tier": "small", "terrain": "coastal",
+     "tags": ["beach", "spiritual", "heritage"], "season": "beach", "cost_index": 0.85,
+     "aliases": ["Jagannath Puri", "Konark", "Konark Sun Temple"],
+     "airport": null,
+     "station": {"code": "PURI", "name": "Puri", "lat": 19.804, "lon": 85.818},
+     "areas": [
+       {"name": "Swargadwar", "lat": 19.798, "lon": 85.825, "tags": ["beach", "budget", "temples"]},
+       {"name": "CT Road", "lat": 19.792, "lon": 85.838, "tags": ["sea_view", "upscale", "quiet"]},
+       {"name": "Grand Road", "lat": 19.805, "lon": 85.818, "tags": ["central", "temples", "old_city"]}
+     ]},
+    {"id": "tirupati", "name": "Tirupati", "state": "Andhra Pradesh", "lat": 13.6288, "lon": 79.4192, "tier": "medium", "terrain": "plain",
+     "tags": ["spiritual", "heritage"], "season": "south_coastal", "cost_index": 0.85,
+     "aliases": ["Tirumala", "Balaji", "Tirupati Balaji", "TIR"],
+     "airport": {"code": "TIR", "name": "Tirupati Airport (Renigunta)", "lat": 13.6325, "lon": 79.5433, "size": "small"},
+     "station": {"code": "TPTY", "name": "Tirupati", "lat": 13.627, "lon": 79.419},
+     "areas": [
+       {"name": "Railway Station area", "lat": 13.628, "lon": 79.419, "tags": ["near_station", "budget", "central"]},
+       {"name": "Tirumala", "lat": 13.683, "lon": 79.347, "tags": ["spiritual", "temples", "hill_view"]},
+       {"name": "Alipiri", "lat": 13.651, "lon": 79.403, "tags": ["quiet", "temples"]}
+     ]},
+    {"id": "gokarna", "name": "Gokarna", "state": "Karnataka", "lat": 14.5479, "lon": 74.3188, "tier": "small", "terrain": "coastal",
+     "tags": ["beach", "spiritual"], "season": "beach", "cost_index": 0.9,
+     "aliases": ["Om Beach", "Kudle Beach"],
+     "airport": null, "station": null,
+     "areas": [
+       {"name": "Gokarna Town", "lat": 14.547, "lon": 74.317, "tags": ["temples", "budget", "central"]},
+       {"name": "Kudle Beach", "lat": 14.532, "lon": 74.313, "tags": ["beach", "backpacker", "cafes"]},
+       {"name": "Om Beach", "lat": 14.52, "lon": 74.322, "tags": ["beach", "resort", "sea_view"]}
+     ]}
+  ],
+  "standalone_airports": [
+    {"code": "PGH", "name": "Pantnagar Airport", "lat": 29.0334, "lon": 79.4737, "size": "small"}
+  ],
+  "standalone_stations": [
+    {"code": "KGM", "name": "Kathgodam", "lat": 29.2648, "lon": 79.5442},
+    {"code": "PTKC", "name": "Pathankot Cantt", "lat": 32.27, "lon": 75.65},
+    {"code": "KQN", "name": "Kodaikanal Road", "lat": 10.3453, "lon": 77.885},
+    {"code": "GOK", "name": "Gokarna Road", "lat": 14.514, "lon": 74.348},
+    {"code": "STR", "name": "Satara", "lat": 17.69, "lon": 74.02}
+  ],
+  "small_airport_routes": {
+    "SHL": ["CCU", "GAU", "DEL"],
+    "DHM": ["DEL", "IXC"],
+    "HJR": ["DEL", "VNS"],
+    "TIR": ["HYD", "BLR", "DEL", "BOM"],
+    "PGH": ["DEL"]
+  }
+}

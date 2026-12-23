@@ -393,6 +393,104 @@
     "snow_day_fraction": 0.0
    }
   ],
+  "aurangabad": [
+   {
+    "month": 1,
+    "temp_max_c": 27.5,
+    "temp_min_c": 15.8,
+    "precipitation_mm": 0.15,
+    "rainy_day_fraction": 0.04,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 30.4,
+    "temp_min_c": 17.3,
+    "precipitation_mm": 0.04,
+    "rainy_day_fraction": 0.01,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 34.0,
+    "temp_min_c": 20.9,
+    "precipitation_mm": 0.21,
+    "rainy_day_fraction": 0.06,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 37.6,
+    "temp_min_c": 24.3,
+    "precipitation_mm": 0.21,
+    "rainy_day_fraction": 0.05,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 38.3,
+    "temp_min_c": 25.3,
+    "precipitation_mm": 0.32,
+    "rainy_day_fraction": 0.05,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 32.8,
+    "temp_min_c": 23.5,
+    "precipitation_mm": 5.56,
+    "rainy_day_fraction": 0.61,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 28.7,
+    "temp_min_c": 22.4,
+    "precipitation_mm": 9.64,
+    "rainy_day_fraction": 0.93,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 28.3,
+    "temp_min_c": 21.8,
+    "precipitation_mm": 6.29,
+    "rainy_day_fraction": 0.81,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 28.3,
+    "temp_min_c": 21.6,
+    "precipitation_mm": 8.7,
+    "rainy_day_fraction": 0.77,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 29.3,
+    "temp_min_c": 20.3,
+    "precipitation_mm": 2.29,
+    "rainy_day_fraction": 0.32,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 29.0,
+    "temp_min_c": 18.4,
+    "precipitation_mm": 0.52,
+    "rainy_day_fraction": 0.09,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 27.5,
+    "temp_min_c": 16.7,
+    "precipitation_mm": 0.45,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   }
+  ],
   "bengaluru": [
    {
     "month": 1,
@@ -1275,6 +1373,104 @@
     "snow_day_fraction": 0.0
    }
   ],
+  "dharamshala": [
+   {
+    "month": 1,
+    "temp_max_c": 12.2,
+    "temp_min_c": 6.0,
+    "precipitation_mm": 4.47,
+    "rainy_day_fraction": 0.32,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 14.6,
+    "temp_min_c": 8.0,
+    "precipitation_mm": 2.75,
+    "rainy_day_fraction": 0.25,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 19.1,
+    "temp_min_c": 12.0,
+    "precipitation_mm": 3.99,
+    "rainy_day_fraction": 0.37,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 23.3,
+    "temp_min_c": 15.4,
+    "precipitation_mm": 3.63,
+    "rainy_day_fraction": 0.35,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 26.3,
+    "temp_min_c": 18.7,
+    "precipitation_mm": 2.44,
+    "rainy_day_fraction": 0.44,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 27.6,
+    "temp_min_c": 20.9,
+    "precipitation_mm": 3.57,
+    "rainy_day_fraction": 0.56,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 25.3,
+    "temp_min_c": 21.0,
+    "precipitation_mm": 13.58,
+    "rainy_day_fraction": 0.95,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 24.7,
+    "temp_min_c": 20.7,
+    "precipitation_mm": 11.77,
+    "rainy_day_fraction": 0.93,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 24.2,
+    "temp_min_c": 19.4,
+    "precipitation_mm": 5.92,
+    "rainy_day_fraction": 0.79,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 21.8,
+    "temp_min_c": 15.8,
+    "precipitation_mm": 1.53,
+    "rainy_day_fraction": 0.24,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 17.7,
+    "temp_min_c": 11.8,
+    "precipitation_mm": 0.56,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 14.4,
+    "temp_min_c": 8.3,
+    "precipitation_mm": 1.09,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   }
+  ],
   "gangtok": [
    {
     "month": 1,
@@ -1468,6 +1664,104 @@
     "temp_min_c": 22.0,
     "precipitation_mm": 0.68,
     "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "gokarna": [
+   {
+    "month": 1,
+    "temp_max_c": 31.4,
+    "temp_min_c": 21.4,
+    "precipitation_mm": 0.25,
+    "rainy_day_fraction": 0.05,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 32.4,
+    "temp_min_c": 21.4,
+    "precipitation_mm": 0.05,
+    "rainy_day_fraction": 0.02,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 32.5,
+    "temp_min_c": 23.5,
+    "precipitation_mm": 0.27,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 32.7,
+    "temp_min_c": 25.9,
+    "precipitation_mm": 0.85,
+    "rainy_day_fraction": 0.23,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 32.1,
+    "temp_min_c": 26.8,
+    "precipitation_mm": 5.83,
+    "rainy_day_fraction": 0.46,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 28.1,
+    "temp_min_c": 25.0,
+    "precipitation_mm": 23.08,
+    "rainy_day_fraction": 0.97,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 26.8,
+    "temp_min_c": 24.3,
+    "precipitation_mm": 35.88,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 27.4,
+    "temp_min_c": 24.3,
+    "precipitation_mm": 15.2,
+    "rainy_day_fraction": 0.94,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 27.6,
+    "temp_min_c": 24.2,
+    "precipitation_mm": 13.64,
+    "rainy_day_fraction": 0.94,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 29.5,
+    "temp_min_c": 23.9,
+    "precipitation_mm": 8.11,
+    "rainy_day_fraction": 0.79,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 32.2,
+    "temp_min_c": 23.6,
+    "precipitation_mm": 2.33,
+    "rainy_day_fraction": 0.29,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 32.4,
+    "temp_min_c": 22.7,
+    "precipitation_mm": 0.57,
+    "rainy_day_fraction": 0.12,
     "snow_day_fraction": 0.0
    }
   ],
@@ -2157,6 +2451,202 @@
     "snow_day_fraction": 0.0
    }
   ],
+  "kanyakumari": [
+   {
+    "month": 1,
+    "temp_max_c": 31.1,
+    "temp_min_c": 23.9,
+    "precipitation_mm": 1.15,
+    "rainy_day_fraction": 0.18,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 32.5,
+    "temp_min_c": 24.3,
+    "precipitation_mm": 0.61,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 32.8,
+    "temp_min_c": 24.6,
+    "precipitation_mm": 0.83,
+    "rainy_day_fraction": 0.25,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 32.6,
+    "temp_min_c": 25.5,
+    "precipitation_mm": 2.26,
+    "rainy_day_fraction": 0.47,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 31.5,
+    "temp_min_c": 25.8,
+    "precipitation_mm": 4.43,
+    "rainy_day_fraction": 0.55,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 30.9,
+    "temp_min_c": 25.1,
+    "precipitation_mm": 1.94,
+    "rainy_day_fraction": 0.39,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 30.6,
+    "temp_min_c": 24.6,
+    "precipitation_mm": 3.13,
+    "rainy_day_fraction": 0.49,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 30.9,
+    "temp_min_c": 24.6,
+    "precipitation_mm": 2.71,
+    "rainy_day_fraction": 0.45,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 30.4,
+    "temp_min_c": 24.5,
+    "precipitation_mm": 2.74,
+    "rainy_day_fraction": 0.57,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 29.8,
+    "temp_min_c": 24.2,
+    "precipitation_mm": 6.05,
+    "rainy_day_fraction": 0.7,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 29.5,
+    "temp_min_c": 23.8,
+    "precipitation_mm": 8.84,
+    "rainy_day_fraction": 0.71,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 30.1,
+    "temp_min_c": 24.1,
+    "precipitation_mm": 5.86,
+    "rainy_day_fraction": 0.42,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "khajuraho": [
+   {
+    "month": 1,
+    "temp_max_c": 21.5,
+    "temp_min_c": 9.7,
+    "precipitation_mm": 1.5,
+    "rainy_day_fraction": 0.14,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 26.9,
+    "temp_min_c": 12.7,
+    "precipitation_mm": 0.25,
+    "rainy_day_fraction": 0.05,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 32.7,
+    "temp_min_c": 18.0,
+    "precipitation_mm": 0.58,
+    "rainy_day_fraction": 0.1,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 38.5,
+    "temp_min_c": 23.1,
+    "precipitation_mm": 0.22,
+    "rainy_day_fraction": 0.03,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 40.2,
+    "temp_min_c": 26.4,
+    "precipitation_mm": 0.55,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 37.7,
+    "temp_min_c": 27.9,
+    "precipitation_mm": 4.7,
+    "rainy_day_fraction": 0.39,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 33.3,
+    "temp_min_c": 26.4,
+    "precipitation_mm": 10.6,
+    "rainy_day_fraction": 0.83,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 31.3,
+    "temp_min_c": 25.4,
+    "precipitation_mm": 11.55,
+    "rainy_day_fraction": 0.75,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 31.7,
+    "temp_min_c": 24.9,
+    "precipitation_mm": 6.51,
+    "rainy_day_fraction": 0.65,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 31.9,
+    "temp_min_c": 21.1,
+    "precipitation_mm": 1.36,
+    "rainy_day_fraction": 0.1,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 28.1,
+    "temp_min_c": 15.5,
+    "precipitation_mm": 0.05,
+    "rainy_day_fraction": 0.03,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 23.9,
+    "temp_min_c": 11.5,
+    "precipitation_mm": 0.35,
+    "rainy_day_fraction": 0.06,
+    "snow_day_fraction": 0.0
+   }
+  ],
   "kochi": [
    {
     "month": 1,
@@ -2252,6 +2742,104 @@
     "temp_min_c": 23.7,
     "precipitation_mm": 2.6,
     "rainy_day_fraction": 0.35,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "kodaikanal": [
+   {
+    "month": 1,
+    "temp_max_c": 17.0,
+    "temp_min_c": 9.6,
+    "precipitation_mm": 4.72,
+    "rainy_day_fraction": 0.54,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 18.4,
+    "temp_min_c": 9.6,
+    "precipitation_mm": 1.75,
+    "rainy_day_fraction": 0.31,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 20.4,
+    "temp_min_c": 11.5,
+    "precipitation_mm": 2.43,
+    "rainy_day_fraction": 0.37,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 20.9,
+    "temp_min_c": 12.7,
+    "precipitation_mm": 4.99,
+    "rainy_day_fraction": 0.71,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 20.4,
+    "temp_min_c": 13.5,
+    "precipitation_mm": 8.95,
+    "rainy_day_fraction": 0.9,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 19.3,
+    "temp_min_c": 12.9,
+    "precipitation_mm": 6.63,
+    "rainy_day_fraction": 0.79,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 18.6,
+    "temp_min_c": 12.7,
+    "precipitation_mm": 6.43,
+    "rainy_day_fraction": 0.88,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 18.6,
+    "temp_min_c": 12.4,
+    "precipitation_mm": 8.35,
+    "rainy_day_fraction": 0.86,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 18.7,
+    "temp_min_c": 12.4,
+    "precipitation_mm": 5.98,
+    "rainy_day_fraction": 0.89,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 17.9,
+    "temp_min_c": 11.9,
+    "precipitation_mm": 10.47,
+    "rainy_day_fraction": 0.9,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 16.9,
+    "temp_min_c": 11.3,
+    "precipitation_mm": 10.58,
+    "rainy_day_fraction": 0.88,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 16.9,
+    "temp_min_c": 10.6,
+    "precipitation_mm": 8.31,
+    "rainy_day_fraction": 0.68,
     "snow_day_fraction": 0.0
    }
   ],
@@ -2644,6 +3232,104 @@
     "temp_min_c": 21.8,
     "precipitation_mm": 4.48,
     "rainy_day_fraction": 0.44,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "mahabaleshwar": [
+   {
+    "month": 1,
+    "temp_max_c": 23.0,
+    "temp_min_c": 12.1,
+    "precipitation_mm": 0.33,
+    "rainy_day_fraction": 0.11,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 26.0,
+    "temp_min_c": 13.4,
+    "precipitation_mm": 0.07,
+    "rainy_day_fraction": 0.02,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 28.0,
+    "temp_min_c": 15.6,
+    "precipitation_mm": 0.28,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 30.0,
+    "temp_min_c": 17.4,
+    "precipitation_mm": 0.64,
+    "rainy_day_fraction": 0.2,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 27.5,
+    "temp_min_c": 17.4,
+    "precipitation_mm": 3.14,
+    "rainy_day_fraction": 0.44,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 21.9,
+    "temp_min_c": 17.5,
+    "precipitation_mm": 19.26,
+    "rainy_day_fraction": 0.96,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 19.3,
+    "temp_min_c": 17.0,
+    "precipitation_mm": 47.06,
+    "rainy_day_fraction": 1.0,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 19.7,
+    "temp_min_c": 16.7,
+    "precipitation_mm": 32.73,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 20.6,
+    "temp_min_c": 16.5,
+    "precipitation_mm": 18.74,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 23.4,
+    "temp_min_c": 15.7,
+    "precipitation_mm": 6.14,
+    "rainy_day_fraction": 0.59,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 23.9,
+    "temp_min_c": 14.7,
+    "precipitation_mm": 0.97,
+    "rainy_day_fraction": 0.25,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 23.4,
+    "temp_min_c": 13.2,
+    "precipitation_mm": 0.67,
+    "rainy_day_fraction": 0.1,
     "snow_day_fraction": 0.0
    }
   ],
@@ -3137,6 +3823,104 @@
     "snow_day_fraction": 0.0
    }
   ],
+  "mussoorie": [
+   {
+    "month": 1,
+    "temp_max_c": 9.6,
+    "temp_min_c": 2.1,
+    "precipitation_mm": 2.75,
+    "rainy_day_fraction": 0.3,
+    "snow_day_fraction": 0.03
+   },
+   {
+    "month": 2,
+    "temp_max_c": 11.4,
+    "temp_min_c": 2.6,
+    "precipitation_mm": 2.94,
+    "rainy_day_fraction": 0.27,
+    "snow_day_fraction": 0.01
+   },
+   {
+    "month": 3,
+    "temp_max_c": 15.6,
+    "temp_min_c": 7.3,
+    "precipitation_mm": 3.51,
+    "rainy_day_fraction": 0.43,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 19.7,
+    "temp_min_c": 10.8,
+    "precipitation_mm": 2.67,
+    "rainy_day_fraction": 0.39,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 21.4,
+    "temp_min_c": 13.5,
+    "precipitation_mm": 4.21,
+    "rainy_day_fraction": 0.61,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 23.1,
+    "temp_min_c": 16.1,
+    "precipitation_mm": 6.47,
+    "rainy_day_fraction": 0.73,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 21.8,
+    "temp_min_c": 16.7,
+    "precipitation_mm": 15.04,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 21.5,
+    "temp_min_c": 16.6,
+    "precipitation_mm": 14.53,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 20.9,
+    "temp_min_c": 15.0,
+    "precipitation_mm": 8.93,
+    "rainy_day_fraction": 0.93,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 18.7,
+    "temp_min_c": 11.6,
+    "precipitation_mm": 2.14,
+    "rainy_day_fraction": 0.35,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 14.9,
+    "temp_min_c": 7.3,
+    "precipitation_mm": 0.66,
+    "rainy_day_fraction": 0.14,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 12.0,
+    "temp_min_c": 4.1,
+    "precipitation_mm": 0.66,
+    "rainy_day_fraction": 0.1,
+    "snow_day_fraction": 0.01
+   }
+  ],
   "mysuru": [
    {
     "month": 1,
@@ -3232,6 +4016,104 @@
     "temp_min_c": 17.7,
     "precipitation_mm": 1.64,
     "rainy_day_fraction": 0.2,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "nainital": [
+   {
+    "month": 1,
+    "temp_max_c": 11.0,
+    "temp_min_c": 1.7,
+    "precipitation_mm": 1.95,
+    "rainy_day_fraction": 0.26,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 12.8,
+    "temp_min_c": 2.7,
+    "precipitation_mm": 2.47,
+    "rainy_day_fraction": 0.22,
+    "snow_day_fraction": 0.01
+   },
+   {
+    "month": 3,
+    "temp_max_c": 17.2,
+    "temp_min_c": 7.2,
+    "precipitation_mm": 2.63,
+    "rainy_day_fraction": 0.28,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 21.4,
+    "temp_min_c": 11.2,
+    "precipitation_mm": 1.76,
+    "rainy_day_fraction": 0.29,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 22.0,
+    "temp_min_c": 13.4,
+    "precipitation_mm": 4.24,
+    "rainy_day_fraction": 0.56,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 23.5,
+    "temp_min_c": 16.2,
+    "precipitation_mm": 5.67,
+    "rainy_day_fraction": 0.65,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 22.1,
+    "temp_min_c": 16.5,
+    "precipitation_mm": 13.56,
+    "rainy_day_fraction": 0.99,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 21.8,
+    "temp_min_c": 16.1,
+    "precipitation_mm": 11.43,
+    "rainy_day_fraction": 0.96,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 21.2,
+    "temp_min_c": 14.9,
+    "precipitation_mm": 7.87,
+    "rainy_day_fraction": 0.89,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 19.2,
+    "temp_min_c": 11.1,
+    "precipitation_mm": 5.88,
+    "rainy_day_fraction": 0.3,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 15.9,
+    "temp_min_c": 6.5,
+    "precipitation_mm": 0.31,
+    "rainy_day_fraction": 0.09,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 13.2,
+    "temp_min_c": 3.2,
+    "precipitation_mm": 0.46,
+    "rainy_day_fraction": 0.06,
     "snow_day_fraction": 0.0
    }
   ],
@@ -3627,6 +4509,104 @@
     "snow_day_fraction": 0.0
    }
   ],
+  "puri": [
+   {
+    "month": 1,
+    "temp_max_c": 26.8,
+    "temp_min_c": 17.5,
+    "precipitation_mm": 0.93,
+    "rainy_day_fraction": 0.14,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 28.6,
+    "temp_min_c": 19.8,
+    "precipitation_mm": 0.84,
+    "rainy_day_fraction": 0.09,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 31.1,
+    "temp_min_c": 24.0,
+    "precipitation_mm": 0.86,
+    "rainy_day_fraction": 0.13,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 32.6,
+    "temp_min_c": 26.6,
+    "precipitation_mm": 0.63,
+    "rainy_day_fraction": 0.07,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 32.4,
+    "temp_min_c": 27.8,
+    "precipitation_mm": 2.08,
+    "rainy_day_fraction": 0.19,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 31.9,
+    "temp_min_c": 28.1,
+    "precipitation_mm": 4.83,
+    "rainy_day_fraction": 0.55,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 30.8,
+    "temp_min_c": 26.8,
+    "precipitation_mm": 9.54,
+    "rainy_day_fraction": 0.88,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 30.8,
+    "temp_min_c": 26.7,
+    "precipitation_mm": 12.7,
+    "rainy_day_fraction": 0.83,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 30.5,
+    "temp_min_c": 26.3,
+    "precipitation_mm": 12.47,
+    "rainy_day_fraction": 0.88,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 30.8,
+    "temp_min_c": 24.7,
+    "precipitation_mm": 5.89,
+    "rainy_day_fraction": 0.55,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 29.7,
+    "temp_min_c": 20.9,
+    "precipitation_mm": 0.97,
+    "rainy_day_fraction": 0.19,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 27.3,
+    "temp_min_c": 17.7,
+    "precipitation_mm": 2.41,
+    "rainy_day_fraction": 0.11,
+    "snow_day_fraction": 0.0
+   }
+  ],
   "rishikesh": [
    {
     "month": 1,
@@ -3722,6 +4702,104 @@
     "temp_min_c": 6.9,
     "precipitation_mm": 0.25,
     "rainy_day_fraction": 0.04,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "shillong": [
+   {
+    "month": 1,
+    "temp_max_c": 16.1,
+    "temp_min_c": 5.6,
+    "precipitation_mm": 0.68,
+    "rainy_day_fraction": 0.15,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 17.7,
+    "temp_min_c": 7.1,
+    "precipitation_mm": 0.82,
+    "rainy_day_fraction": 0.2,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 21.8,
+    "temp_min_c": 11.2,
+    "precipitation_mm": 1.22,
+    "rainy_day_fraction": 0.28,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 24.1,
+    "temp_min_c": 15.0,
+    "precipitation_mm": 1.99,
+    "rainy_day_fraction": 0.48,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 23.6,
+    "temp_min_c": 16.2,
+    "precipitation_mm": 7.08,
+    "rainy_day_fraction": 0.85,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 24.2,
+    "temp_min_c": 18.7,
+    "precipitation_mm": 12.33,
+    "rainy_day_fraction": 0.92,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 24.7,
+    "temp_min_c": 19.1,
+    "precipitation_mm": 10.7,
+    "rainy_day_fraction": 0.96,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 24.4,
+    "temp_min_c": 18.9,
+    "precipitation_mm": 7.04,
+    "rainy_day_fraction": 0.94,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 24.3,
+    "temp_min_c": 18.1,
+    "precipitation_mm": 6.39,
+    "rainy_day_fraction": 0.91,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 22.4,
+    "temp_min_c": 15.4,
+    "precipitation_mm": 6.0,
+    "rainy_day_fraction": 0.62,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 20.5,
+    "temp_min_c": 10.4,
+    "precipitation_mm": 0.43,
+    "rainy_day_fraction": 0.08,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 17.8,
+    "temp_min_c": 7.6,
+    "precipitation_mm": 0.49,
+    "rainy_day_fraction": 0.12,
     "snow_day_fraction": 0.0
    }
   ],
@@ -4015,6 +5093,104 @@
     "temp_max_c": 30.3,
     "temp_min_c": 22.9,
     "precipitation_mm": 4.56,
+    "rainy_day_fraction": 0.43,
+    "snow_day_fraction": 0.0
+   }
+  ],
+  "tirupati": [
+   {
+    "month": 1,
+    "temp_max_c": 28.7,
+    "temp_min_c": 19.3,
+    "precipitation_mm": 0.91,
+    "rainy_day_fraction": 0.17,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 2,
+    "temp_max_c": 31.7,
+    "temp_min_c": 19.4,
+    "precipitation_mm": 0.19,
+    "rainy_day_fraction": 0.04,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 3,
+    "temp_max_c": 36.0,
+    "temp_min_c": 22.3,
+    "precipitation_mm": 0.29,
+    "rainy_day_fraction": 0.07,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 4,
+    "temp_max_c": 38.5,
+    "temp_min_c": 25.3,
+    "precipitation_mm": 0.56,
+    "rainy_day_fraction": 0.11,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 5,
+    "temp_max_c": 38.0,
+    "temp_min_c": 26.9,
+    "precipitation_mm": 2.94,
+    "rainy_day_fraction": 0.26,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 6,
+    "temp_max_c": 36.7,
+    "temp_min_c": 27.0,
+    "precipitation_mm": 2.37,
+    "rainy_day_fraction": 0.4,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 7,
+    "temp_max_c": 33.4,
+    "temp_min_c": 25.5,
+    "precipitation_mm": 4.57,
+    "rainy_day_fraction": 0.61,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 8,
+    "temp_max_c": 34.3,
+    "temp_min_c": 25.3,
+    "precipitation_mm": 4.05,
+    "rainy_day_fraction": 0.55,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 9,
+    "temp_max_c": 33.6,
+    "temp_min_c": 24.9,
+    "precipitation_mm": 5.18,
+    "rainy_day_fraction": 0.58,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 10,
+    "temp_max_c": 31.7,
+    "temp_min_c": 23.3,
+    "precipitation_mm": 5.43,
+    "rainy_day_fraction": 0.63,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 11,
+    "temp_max_c": 28.4,
+    "temp_min_c": 21.9,
+    "precipitation_mm": 9.51,
+    "rainy_day_fraction": 0.69,
+    "snow_day_fraction": 0.0
+   },
+   {
+    "month": 12,
+    "temp_max_c": 27.6,
+    "temp_min_c": 20.2,
+    "precipitation_mm": 4.95,
     "rainy_day_fraction": 0.43,
     "snow_day_fraction": 0.0
    }

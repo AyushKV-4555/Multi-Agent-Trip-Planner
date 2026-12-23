@@ -44,10 +44,12 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from app.agents.advisor import render_advice
-from app.agents.conversation import PendingQuestion
+from app.agents.conversation import PendingKind, PendingQuestion
 from app.agents.guided import CLASS_INFO as GUIDED_CLASSES
 from app.agents.guided import MODE_INFO as GUIDED_MODES
 from app.agents.guided import (
+    PLURAL,
+    Alternatives,
     Guided,
     class_question,
     classes_available,
@@ -56,6 +58,7 @@ from app.agents.guided import (
     mode_question,
     modes_available,
     plan_mode_question,
+    redate_option,
     search_key,
 )
 from app.agents.intake import IntakeStatus
@@ -176,7 +179,9 @@ NODE_LABELS = {
     "await_approval": "Waiting for your approval", "choose": "Finding journeys for you",
 }
 TRANSPORT = {"outbound", "return"}
-GUIDED_SEARCH = TransportRelaxation(all_classes=True, max_options=200)
+# Every class, and the third-nearest airport/station too: show everything that exists.
+GUIDED_SEARCH = TransportRelaxation(all_classes=True, max_options=200, nearby_gateways=True)
+ALT_DAYS = (1, -1, 2, -2, 3, -3)  # dates tried when a mode has nothing on the chosen day
 
 
 class TurnResult(BaseModel):
@@ -475,6 +480,20 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             return {"guided": g, "pending": None, "relax": Relaxations(), "next_step": "choose",
                     "dirty": sorted(set(SEARCHES) - TRANSPORT), "events": ["plan mode: step by step"]}
         g.direction = direction  # type: ignore[assignment]
+        if name == "redate":  # another day for this direction (from an unavailable mode's card)
+            mode, _, day_text = value.partition(":")
+            day = dt.date.fromisoformat(day_text)
+            r = state["request"]
+            r = r.model_copy(update={"start_date": day} if direction == "outbound"
+                             else {"end_date": day})
+            g.reset(direction)
+            g.classes.pop(direction, None)
+            if mode != "any":
+                g.modes[direction] = TransportMode(mode)
+            leg = "there" if direction == "outbound" else "back"
+            return {"guided": g, "request": r, "pending": None, "next_step": "choose",
+                    "dirty": sorted(set(SEARCHES) - TRANSPORT),
+                    "events": [f"guided: travel {leg} on {day.isoformat()}"]}
         if name == "mode":
             g.modes[direction] = TransportMode(value)
             g.classes.pop(direction, None)
@@ -501,6 +520,27 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             g.page = 0
         return {"guided": g, "pending": None, "next_step": "choose",
                 "events": [f"guided: {name} {arg}"]}
+
+    async def _alternatives(r: TripRequest, direction: str, mode: TransportMode | None
+                            ) -> list[tuple[dt.date, int]]:
+        """The nearest other days (up to two, within 3 days) with something for this mode."""
+        base = r.start_date if direction == "outbound" else r.end_date
+        relax = GUIDED_SEARCH.model_copy(update={"only_mode": mode})
+        found: list[tuple[dt.date, int]] = []
+        for k in ALT_DAYS:
+            day = base + dt.timedelta(days=k)
+            if day <= ctx.clock.today():
+                continue
+            if direction == "outbound" and r.end_date and not r.one_way and day >= r.end_date:
+                continue
+            if direction == "return" and day <= r.start_date:
+                continue
+            res = await ctx.transport.find(r, direction, day, relax)
+            if res.journeys:
+                found.append((day, min(j.total_cost for j in res.journeys)))
+                if len(found) == 2:
+                    break
+        return sorted(found)
 
     async def choose(state: PlannerState) -> dict:
         """The next guided step: search if needed, decide what has one answer, ask the rest."""
@@ -530,27 +570,40 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
                 journeys = [j for j in journeys if j.departure > out.arrival]
             leg = "there" if d == "outbound" else "back"
             route = _route(r, d, places)
+            date = r.start_date if d == "outbound" else r.end_date
             if not journeys:
-                q = None
-                text = (f"I couldn't find any bookable journeys {leg} ({route}) on that date. "
-                        "Try another date, or tell me to plan around a different route.")
-                return {**update, "guided": g, "pending": q, "reply": text, "next_step": "respond"}
+                alts = await _alternatives(r, d, None)
+                q = PendingQuestion(kind=PendingKind.CHOICE, options=[
+                    redate_option(d, None, day, price) for day, price in alts],
+                    text=f"Nothing {leg} ({route}) on {date:%a %d %b}. Pick another day?")
+                if not alts:
+                    text = (f"I couldn't find any bookable journey {leg} ({route}) within three "
+                            f"days of {date:%d %b}. Try other dates, or a nearby destination.")
+                    return {**update, "guided": g, "pending": None, "reply": text,
+                            "next_step": "respond"}
+                return {**update, "guided": g, "pending": q, "next_step": "respond",
+                        "reply": render_question(q)}
+            modes = modes_available(journeys)
             mode = g.modes.get(d)
+            if mode is not None and mode not in modes:
+                notes.append(f"There are no {PLURAL[mode]} {leg} on {date:%d %b}.")
+                g.modes.pop(d, None)
+                g.classes.pop(d, None)
+                mode = None
             if mode is None and d == "return" and not g.rechoose:
                 first = g.modes.get("outbound")
-                if first in modes_available(journeys):
+                if first in modes:
                     mode = g.modes[d] = first
             if mode is None:
-                modes = modes_available(journeys)
                 wanted = [m for m in r.preferences.preferred_modes if m in modes]
-                if len(modes) == 1:
-                    mode = g.modes[d] = modes[0]
-                    notes.append(f"Only {GUIDED_MODES[mode][0].lower()}s run {leg} on this route.")
-                elif len(wanted) == 1:
+                if len(wanted) == 1:
                     mode = g.modes[d] = wanted[0]
                     notes.append(f"Going by {GUIDED_MODES[mode][0].lower()}, as you asked.")
                 else:
-                    q = mode_question(journeys, d, route)
+                    missing = [m for m in GUIDED_MODES if m not in modes
+                               and m not in r.preferences.avoid_modes]
+                    unavailable: Alternatives = {m: await _alternatives(r, d, m) for m in missing}
+                    q = mode_question(journeys, d, route, date, unavailable)
                     return {**update, "guided": g, "pending": q, "next_step": "respond",
                             "reply": _with_notes(notes, render_question(q))}
             classes = classes_available(journeys, mode)
@@ -706,9 +759,15 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
         base = dict(version=version, request=r, recovery_actions=state.get("adjustments", []),
                     assumptions=assumptions, notes=_search_notes(state), tips=state.get("tips") or [])
         if sel.best is None:
-            best_out = _cheapest((state.get("outbound") or TransportOutcome()).journeys)
-            plan = TripPlan(**base, outbound=best_out if sel.infeasible is not Infeasible.NO_OUTBOUND
-                            else None,
+            # Nothing feasible: show what there is, so the checks name the real problem.
+            # Journeys the traveller picked stay in (a missing hotel is not "no way back").
+            pins = state.get("pins") or {}
+            outs = (state.get("outbound") or TransportOutcome()).journeys
+            picked_out = _picked(state.get("outbound"), pins.get("outbound"))
+            best_out = picked_out or _cheapest(outs)
+            plan = TripPlan(**base, outbound=best_out if picked_out or sel.infeasible
+                            is not Infeasible.NO_OUTBOUND else None,
+                            return_journey=_picked(state.get("return_"), pins.get("return")),
                             stay=_first((state.get("stays") or StayOutcome()).candidates))
             return {"plan": plan, "unscheduled": [], "events": ["itinerary: skipped (nothing to schedule)"]}
 
@@ -749,8 +808,23 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
 
     async def replan(state: PlannerState) -> dict:
         plan, attempts = state["plan"], state.get("replans", 0)
+        g = state.get("guided")
+        guided = g is not None and g.active
+        budget = plan.request.budget_total
+        fixed = plan.costs.outbound + plan.costs.return_
+        if guided and budget and fixed >= budget and any(
+                e.code is IssueCode.OVER_BUDGET for e in plan.errors):
+            # The journeys the traveller picked already cost more than the whole budget: no
+            # hotel or activity change can fix that, so ask now instead of trying.
+            q = await ctx.replanner.build_question(plan, state.get("selection"))
+            if q is not None:
+                lead = (f"Your chosen journeys alone cost ₹{fixed:,}, more than your "
+                        f"₹{budget:,} budget.")
+                return {"pending": q, "reply": f"{lead} {render_question(q)}",
+                        "next_step": "respond", "events": ["replan: journeys exceed the budget"]}
         out = await ctx.replanner.decide(plan, state["relax"], attempts, ctx.settings.max_replans,
-                                         state.get("selection"))
+                                         state.get("selection"),
+                                         locked=frozenset(TRANSPORT) if guided else frozenset())
         if out.action is RecoveryAction.ASK_USER:
             if out.question is None:
                 return {"next_step": "present",
@@ -758,17 +832,8 @@ def build_graph(ctx: PlannerContext, checkpointer: Any | None = None):
             return {"pending": out.question, "reply": render_question(out.question),
                     "next_step": "respond", "events": ["replan: asking the traveller"]}
         note = out.reason if out.reason != ACTION_LABEL[out.action] else f"I {ACTION_LABEL[out.action]}."
-        g = state.get("guided")
-        if g is not None and g.active:
-            # The traveller's journeys are theirs: fix around them, or ask.
-            dirty = set(out.dirty) - TRANSPORT
-            if not dirty:
-                q = await ctx.replanner.build_question(plan, state.get("selection"))
-                if q is None:
-                    return {"next_step": "present", "events": ["replan: keeping your journeys"]}
-                return {"pending": q, "reply": render_question(q), "next_step": "respond",
-                        "events": ["replan: asking the traveller (journeys are theirs)"]}
-            return {"relax": out.relax, "dirty": sorted(dirty), "replans": attempts + 1,
+        if guided:  # the traveller's journeys stay pinned while the rest is fixed
+            return {"relax": out.relax, "dirty": sorted(out.dirty), "replans": attempts + 1,
                     "pins": dict(g.picks), "adjustments": [*state.get("adjustments", []), note],
                     "next_step": "prepare", "events": [f"replan #{attempts + 1}: {out.action.value}"]}
         return {"relax": out.relax, "dirty": sorted(out.dirty), "replans": attempts + 1, "pins": {},
@@ -844,7 +909,7 @@ def _pinned(items: list, pin: str | None, attr: str) -> list:
     return kept or items  # pinned option no longer offered: choose freely
 
 
-GUIDED_ACTIONS = {"plan", "mode", "class", "pick", "more", "sort", "rechoose"}
+GUIDED_ACTIONS = {"plan", "mode", "class", "pick", "more", "sort", "rechoose", "redate"}
 
 
 def _picked(outcome: TransportOutcome | None, journey_id: str | None) -> Journey | None:

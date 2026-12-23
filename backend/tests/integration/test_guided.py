@@ -138,3 +138,72 @@ async def test_a_new_date_reopens_the_journey_choice(base_ctx):
     assert r.stage == "outbound" and not r.awaiting_approval
     cards = [o.card["journey"] for o in r.pending.options if o.card["kind"] == "journey"]
     assert cards and all(c["departure"].startswith("2027-01-16") for c in cards)
+
+
+async def test_mode_step_is_always_shown_with_unavailable_modes(base_ctx):
+    # Kolkata-Kanyakumari trains don't run on 16 Jan: the train card says so and offers the
+    # nearest days that have trains; picking one moves the trip there.
+    trip = dict(origin="Kolkata", destination="Kanyakumari", start_date=dt.date(2027, 1, 16),
+                end_date=dt.date(2027, 1, 20), adults=2)
+    p = guided(base_ctx, ex(**trip))
+    r = await p.chat("Kolkata to Kanyakumari")
+    r = await p.chat("step by step", r.thread_id, choice=1)
+    cards = {o.card["mode"]: o.card for o in r.pending.options if o.card["kind"] == "mode"}
+    assert cards["flight"]["available"] and not cards["train"]["available"]
+    assert "Sat 16 Jan" in cards["train"]["reason"]
+    redates = [o for o in r.pending.options if o.card["kind"] == "redate" and o.card["mode"] == "train"]
+    assert [o.card["date"] for o in redates] == ["2027-01-15", "2027-01-18"]
+
+    r = await p.chat("trains on the 18th", r.thread_id, choice=option(r, "redate:outbound:train:2027-01-18"))
+    assert r.request.start_date == dt.date(2027, 1, 18) and r.request.end_date == dt.date(2027, 1, 20)
+    assert r.pending.options[0].card["kind"] == "class"
+    assert all(o.card["mode"] == "train" for o in r.pending.options if o.card["kind"] == "class")
+
+
+async def test_a_full_hotel_never_turns_into_no_way_back(base_ctx):
+    # Reported: Delhi-Ooty over Christmas, budget far too low, every 3-4 star hotel booked.
+    # The picked journeys must stay; the problem raised is the hotel or the budget, never
+    # "no way back on the chosen date".
+    trip = dict(origin="Delhi", destination="Ooty", start_date=dt.date(2026, 12, 25),
+                end_date=dt.date(2026, 12, 28), adults=2, children=1, budget_total=15_000)
+    p = guided(base_ctx, ex(**trip))
+    r = await p.chat("Delhi to Ooty")
+    r = await p.chat("step by step", r.thread_id, choice=1)
+    modes = {o.card["mode"]: o.card for o in r.pending.options if o.card["kind"] == "mode"}
+    assert modes["flight"]["available"] and modes["train"]["available"]  # trains via Mysuru
+    r = await p.chat("Flight", r.thread_id, choice=option(r, "mode:outbound:flight"))
+    r = await p.chat("Saver", r.thread_id, choice=option(r, "class:outbound:saver"))
+    out = next(o.card["journey"] for o in r.pending.options if o.card["kind"] == "journey")
+    r = await p.chat("first", r.thread_id, choice=1)
+    back = next(o.card["journey"] for o in r.pending.options if o.card["kind"] == "journey")
+    r = await p.chat("first", r.thread_id, choice=1)
+
+    assert "way back" not in r.reply
+    assert r.plan.outbound.id == out["id"] and r.plan.return_journey.id == back["id"]
+    # A hotel is found, and the real problem, a budget the picked flights alone exceed, is
+    # asked about at once (no rounds of hotel replanning first).
+    assert r.plan.stay is not None
+    assert r.reply.startswith("Your chosen journeys alone cost")
+    assert any("budget_total" in o.patch for o in r.pending.options)
+    assert not any(e.startswith("replan #") for e in r.events)
+
+
+async def test_two_rooms_when_no_single_room_fits_the_group(base_ctx):
+    from types import SimpleNamespace
+
+    from app.agents.stay import StayAgent, StayRelaxation
+    from app.domain.trip import Travellers, TripRequest
+    from app.providers.base import SearchResult
+
+    real = base_ctx.providers.hotels
+
+    class FamilyRoomsGone:  # peak week: every room that sleeps three is taken
+        async def search(self, query):
+            return SearchResult(notes=["sold out"]) if query.rooms == 1 else await real.search(query)
+
+    agent = StayAgent(SimpleNamespace(hotels=FamilyRoomsGone(), places=base_ctx.providers.places))
+    r = TripRequest(origin_city_id="delhi", destination_city_id="ooty", start_date=dt.date(2027, 1, 15),
+                    end_date=dt.date(2027, 1, 18), travellers=Travellers(adults=2, children=1))
+    out = await agent.find(r, None, StayRelaxation())
+    assert out.candidates and all(c.rooms == 2 for c in out.candidates)
+    assert any("2 rooms" in n for n in out.notes)
