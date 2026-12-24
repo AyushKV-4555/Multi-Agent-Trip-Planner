@@ -2,18 +2,18 @@
 # Database only: docker compose up -d postgres  (local development; see README)
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: postgres:17
     container_name: tripplanner-postgres
     environment:
       POSTGRES_USER: trip
       POSTGRES_PASSWORD: trip
-      POSTGRES_DB: tripplanner
+      POSTGRES_DB: tripbooking
     ports:
       - "5433:5432"   # 5433 on the host to avoid clashing with a local Postgres
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - tripbooking-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U trip -d tripplanner"]
+      test: ["CMD-SHELL", "pg_isready -U trip -d tripbooking"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -28,18 +28,13 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+asyncpg://trip:trip@postgres:5432/tripplanner
+      DATABASE_URL: postgresql+asyncpg://trip:trip@postgres:5432/tripbooking
       # From your shell or the .env file next to this one. Without it the app still runs:
-      # short replies work and anything needing the model says so honestly.
+      # forms and cards work; free text and itineraries fall back gracefully.
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      DEMO_MODE: ${DEMO_MODE:-true}
+      WEATHER_MODE: ${WEATHER_MODE:-live}
       APP_TODAY: ${APP_TODAY:-}
-      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-20}
-      WEATHER_PROVIDER: ${WEATHER_PROVIDER:-open_meteo}
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
     restart: unless-stopped
 
 volumes:
-  pgdata:
+  tripbooking-data:

@@ -24,6 +24,3 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Eval output (summaries are copied into docs/EVALS.md)
-reports/

@@ -1,0 +1,503 @@
+{
+  "_note": "Hand-curated. Coordinates, hours, fees and closures are approximate and should be verified. closed_days: 0=Mon..6=Sun. months: operating months (omitted = all year). fee: INR per Indian adult.",
+  "_columns": ["name", "lat", "lon", "category", "indoor", "duration_min", "open", "close", "closed_days", "fee", "must_see", "best_time", "months"],
+  "cities": {
+    "delhi": [
+      ["Red Fort", 28.6562, 77.2410, "heritage", 0, 120, "09:30", "16:30", [0], 50, 1, "morning"],
+      ["Qutub Minar", 28.5245, 77.1855, "heritage", 0, 90, "07:00", "17:00", [], 40, 1, "any"],
+      ["Humayun's Tomb", 28.5933, 77.2507, "heritage", 0, 90, "06:00", "18:00", [], 40, 1, "morning"],
+      ["India Gate & Kartavya Path", 28.6129, 77.2295, "viewpoint", 0, 60, "00:00", "23:59", [], 0, 1, "evening"],
+      ["Chandni Chowk food walk", 28.6506, 77.2303, "food", 0, 150, "10:00", "21:00", [6], 0, 1, "any"],
+      ["National Museum", 28.6118, 77.2195, "museum", 1, 120, "10:00", "18:00", [0], 20, 0, "any"],
+      ["Lotus Temple", 28.5535, 77.2588, "spiritual", 0, 60, "09:00", "17:30", [0], 0, 0, "any"],
+      ["Akshardham Temple", 28.6127, 77.2773, "spiritual", 1, 150, "10:00", "18:30", [0], 0, 1, "evening"],
+      ["Lodhi Garden", 28.5931, 77.2197, "park", 0, 60, "06:00", "19:30", [], 0, 0, "morning"],
+      ["Hauz Khas Village & Fort", 28.5535, 77.1940, "nightlife", 0, 120, "10:30", "23:00", [], 0, 0, "evening"],
+      ["Jama Masjid", 28.6507, 77.2334, "spiritual", 0, 45, "07:00", "18:30", [], 0, 0, "morning"]
+    ],
+    "mumbai": [
+      ["Gateway of India", 18.9220, 72.8347, "heritage", 0, 45, "00:00", "23:59", [], 0, 1, "evening"],
+      ["Elephanta Caves", 18.9633, 72.9315, "heritage", 0, 300, "09:00", "17:30", [0], 40, 1, "morning"],
+      ["Chhatrapati Shivaji Maharaj Vastu Sangrahalaya", 18.9269, 72.8326, "museum", 1, 120, "10:15", "18:00", [], 100, 0, "any"],
+      ["Marine Drive", 18.9440, 72.8230, "viewpoint", 0, 60, "00:00", "23:59", [], 0, 1, "sunset"],
+      ["Haji Ali Dargah", 18.9827, 72.8090, "spiritual", 0, 60, "05:30", "22:00", [], 0, 0, "any"],
+      ["Colaba Causeway", 18.9150, 72.8250, "market", 0, 90, "10:00", "22:00", [], 0, 0, "evening"],
+      ["Juhu Beach", 19.0988, 72.8267, "beach", 0, 90, "00:00", "23:59", [], 0, 0, "sunset"],
+      ["Bandra Bandstand & Bandra Fort", 19.0469, 72.8195, "viewpoint", 0, 60, "06:00", "22:00", [], 0, 0, "evening"],
+      ["Sanjay Gandhi National Park (Kanheri Caves)", 19.2147, 72.9106, "nature", 0, 240, "07:30", "18:30", [0], 70, 0, "morning"],
+      ["Siddhivinayak Temple", 19.0169, 72.8304, "spiritual", 0, 60, "05:30", "21:50", [], 0, 0, "morning"]
+    ],
+    "bengaluru": [
+      ["Lalbagh Botanical Garden", 12.9507, 77.5848, "park", 0, 90, "06:00", "19:00", [], 30, 1, "morning"],
+      ["Bangalore Palace", 12.9987, 77.5921, "heritage", 1, 90, "10:00", "17:30", [], 290, 1, "any"],
+      ["Cubbon Park & Vidhana Soudha", 12.9763, 77.5929, "park", 0, 75, "06:00", "18:00", [], 0, 0, "morning"],
+      ["Tipu Sultan's Summer Palace", 12.9593, 77.5737, "heritage", 0, 45, "08:30", "17:30", [], 25, 0, "any"],
+      ["ISKCON Temple", 13.0098, 77.5511, "spiritual", 1, 60, "04:15", "20:30", [], 0, 0, "evening"],
+      ["Visvesvaraya Industrial & Technological Museum", 12.9752, 77.5963, "museum", 1, 120, "09:30", "18:00", [], 85, 0, "any"],
+      ["Commercial Street", 12.9822, 77.6084, "market", 0, 90, "10:30", "21:00", [], 0, 0, "evening"],
+      ["Church Street & Indiranagar food crawl", 12.9757, 77.6050, "food", 0, 120, "12:00", "23:00", [], 0, 0, "evening"],
+      ["Nandi Hills sunrise", 13.3702, 77.6835, "viewpoint", 0, 240, "06:00", "18:00", [], 20, 0, "morning"]
+    ],
+    "chennai": [
+      ["Marina Beach", 13.0500, 80.2824, "beach", 0, 75, "00:00", "23:59", [], 0, 1, "evening"],
+      ["Kapaleeshwarar Temple", 13.0339, 80.2696, "spiritual", 0, 60, "05:30", "21:30", [], 0, 1, "morning"],
+      ["Government Museum", 13.0697, 80.2564, "museum", 1, 120, "09:30", "17:00", [4], 15, 0, "any"],
+      ["Fort St. George", 13.0796, 80.2873, "heritage", 0, 75, "09:00", "17:00", [4], 25, 0, "any"],
+      ["San Thome Basilica", 13.0337, 80.2780, "spiritual", 1, 45, "06:00", "21:00", [], 0, 0, "any"],
+      ["Mahabalipuram Shore Temple", 12.6163, 80.1993, "heritage", 0, 240, "06:00", "18:00", [], 40, 1, "morning"],
+      ["DakshinaChitra", 12.8244, 80.2460, "museum", 0, 150, "10:00", "18:00", [1], 250, 0, "any"],
+      ["Besant Nagar (Elliot's) Beach", 13.0003, 80.2717, "beach", 0, 60, "00:00", "23:59", [], 0, 0, "evening"]
+    ],
+    "kolkata": [
+      ["Victoria Memorial", 22.5448, 88.3426, "heritage", 1, 120, "10:00", "17:00", [0], 50, 1, "any"],
+      ["Howrah Bridge & Mullick Ghat Flower Market", 22.5851, 88.3468, "viewpoint", 0, 60, "05:00", "20:00", [], 0, 1, "morning"],
+      ["Dakshineswar Kali Temple", 22.6549, 88.3575, "spiritual", 0, 75, "06:00", "20:30", [], 0, 1, "morning"],
+      ["Indian Museum", 22.5580, 88.3510, "museum", 1, 120, "10:00", "17:00", [0], 50, 0, "any"],
+      ["Prinsep Ghat sunset", 22.5550, 88.3310, "viewpoint", 0, 60, "06:00", "21:00", [], 0, 0, "sunset"],
+      ["Park Street food walk", 22.5535, 88.3520, "food", 0, 120, "12:00", "23:00", [], 0, 0, "evening"],
+      ["Kumartuli potters' quarter", 22.6000, 88.3610, "experience", 0, 60, "09:00", "18:00", [], 0, 0, "any"],
+      ["Science City", 22.5395, 88.3960, "museum", 1, 150, "09:00", "20:00", [], 60, 0, "any"]
+    ],
+    "hyderabad": [
+      ["Charminar & Laad Bazaar", 17.3616, 78.4747, "heritage", 0, 90, "09:00", "21:00", [], 25, 1, "evening"],
+      ["Golconda Fort", 17.3833, 78.4011, "heritage", 0, 150, "09:00", "17:30", [], 25, 1, "sunset"],
+      ["Salar Jung Museum", 17.3713, 78.4804, "museum", 1, 150, "10:00", "17:00", [4], 50, 1, "any"],
+      ["Chowmahalla Palace", 17.3578, 78.4717, "heritage", 1, 90, "10:00", "17:00", [4], 80, 0, "any"],
+      ["Qutb Shahi Tombs", 17.3949, 78.3961, "heritage", 0, 75, "09:30", "18:30", [4], 20, 0, "any"],
+      ["Hussain Sagar & Lumbini Park", 17.4239, 78.4738, "lake", 0, 90, "09:00", "21:00", [0], 10, 0, "evening"],
+      ["Ramoji Film City", 17.2543, 78.6808, "experience", 0, 420, "09:00", "17:30", [], 1350, 0, "any"],
+      ["Old City biryani & haleem trail", 17.3600, 78.4750, "food", 0, 120, "12:00", "23:00", [], 0, 0, "evening"]
+    ],
+    "pune": [
+      ["Shaniwar Wada", 18.5195, 73.8553, "heritage", 0, 75, "08:00", "18:30", [], 25, 1, "any"],
+      ["Aga Khan Palace", 18.5523, 73.9015, "heritage", 1, 75, "09:00", "17:30", [], 25, 1, "any"],
+      ["Sinhagad Fort", 18.3663, 73.7559, "adventure", 0, 240, "06:00", "18:00", [], 0, 0, "morning"],
+      ["Dagdusheth Halwai Ganpati Temple", 18.5164, 73.8561, "spiritual", 0, 45, "06:00", "23:00", [], 0, 0, "evening"],
+      ["Raja Dinkar Kelkar Museum", 18.5108, 73.8569, "museum", 1, 90, "09:30", "17:30", [], 50, 0, "any"],
+      ["Koregaon Park cafes", 18.5362, 73.8940, "food", 0, 120, "11:00", "23:00", [], 0, 0, "evening"]
+    ],
+    "ahmedabad": [
+      ["Sabarmati Ashram", 23.0607, 72.5808, "heritage", 0, 90, "08:30", "18:30", [], 0, 1, "morning"],
+      ["Adalaj Stepwell", 23.1667, 72.5807, "heritage", 0, 60, "06:00", "18:00", [], 0, 1, "morning"],
+      ["Sidi Saiyyed Mosque", 23.0270, 72.5810, "heritage", 0, 30, "07:00", "18:00", [], 0, 0, "any"],
+      ["Heritage Walk of the Old City", 23.0258, 72.5873, "experience", 0, 150, "08:00", "10:30", [], 200, 1, "morning"],
+      ["Calico Museum of Textiles", 23.0490, 72.5800, "museum", 1, 150, "10:30", "13:00", [2], 0, 0, "morning"],
+      ["Sabarmati Riverfront", 23.0350, 72.5770, "park", 0, 60, "06:00", "22:00", [], 0, 0, "evening"],
+      ["Manek Chowk night food market", 23.0240, 72.5880, "food", 0, 90, "20:00", "23:59", [], 0, 0, "night"]
+    ],
+    "jaipur": [
+      ["Amber Fort", 26.9855, 75.8513, "heritage", 0, 180, "08:00", "17:30", [], 100, 1, "morning"],
+      ["City Palace", 26.9258, 75.8237, "heritage", 1, 120, "09:30", "17:00", [], 300, 1, "any"],
+      ["Hawa Mahal", 26.9239, 75.8267, "heritage", 0, 45, "09:00", "16:30", [], 50, 1, "morning"],
+      ["Jantar Mantar", 26.9248, 75.8246, "heritage", 0, 60, "09:00", "16:30", [], 50, 1, "any"],
+      ["Nahargarh Fort sunset", 26.9373, 75.8155, "viewpoint", 0, 120, "10:00", "22:00", [], 50, 0, "sunset"],
+      ["Albert Hall Museum", 26.9116, 75.8195, "museum", 1, 90, "09:00", "17:00", [], 40, 0, "any"],
+      ["Johari & Bapu Bazaar", 26.9200, 75.8250, "market", 0, 120, "11:00", "21:00", [6], 0, 0, "evening"],
+      ["Jal Mahal viewpoint", 26.9535, 75.8463, "lake", 0, 30, "06:00", "21:00", [], 0, 0, "any"],
+      ["Chokhi Dhani village dinner", 26.7660, 75.8360, "experience", 0, 180, "17:00", "23:00", [], 1100, 0, "evening"]
+    ],
+    "lucknow": [
+      ["Bara Imambara & Bhool Bhulaiya", 26.8692, 80.9128, "heritage", 0, 120, "06:00", "17:00", [], 50, 1, "any"],
+      ["Chota Imambara", 26.8720, 80.9050, "heritage", 0, 45, "06:00", "17:00", [], 0, 0, "any"],
+      ["Rumi Darwaza", 26.8695, 80.9105, "heritage", 0, 20, "00:00", "23:59", [], 0, 1, "any"],
+      ["British Residency", 26.8600, 80.9260, "heritage", 0, 75, "10:00", "17:00", [0], 25, 0, "any"],
+      ["Chowk & Aminabad kebab trail", 26.8700, 80.9100, "food", 0, 120, "12:00", "23:00", [], 0, 1, "evening"],
+      ["Ambedkar Memorial Park", 26.8480, 80.9980, "park", 0, 60, "11:00", "21:00", [0], 15, 0, "evening"],
+      ["Hazratganj evening stroll", 26.8500, 80.9460, "market", 0, 75, "11:00", "22:00", [], 0, 0, "evening"]
+    ],
+    "kochi": [
+      ["Chinese Fishing Nets, Fort Kochi", 9.9680, 76.2420, "heritage", 0, 45, "06:00", "19:00", [], 0, 1, "sunset"],
+      ["Mattancherry Palace", 9.9585, 76.2595, "museum", 1, 60, "10:00", "17:00", [4], 5, 1, "any"],
+      ["Paradesi Synagogue & Jew Town", 9.9570, 76.2595, "heritage", 1, 75, "10:00", "17:00", [4, 5], 10, 0, "any"],
+      ["St. Francis Church", 9.9652, 76.2422, "heritage", 1, 30, "08:00", "17:00", [], 0, 0, "any"],
+      ["Kathakali performance", 9.9600, 76.2490, "experience", 1, 120, "17:00", "19:30", [], 400, 1, "evening"],
+      ["Marine Drive walkway", 9.9816, 76.2770, "viewpoint", 0, 60, "06:00", "22:00", [], 0, 0, "evening"],
+      ["Cherai Beach", 10.1416, 76.1783, "beach", 0, 180, "06:00", "19:00", [], 0, 0, "afternoon"]
+    ],
+    "goa": [
+      ["Baga & Calangute Beach", 15.5560, 73.7516, "beach", 0, 180, "00:00", "23:59", [], 0, 1, "afternoon"],
+      ["Basilica of Bom Jesus", 15.5009, 73.9116, "heritage", 1, 60, "09:00", "18:30", [], 0, 1, "any"],
+      ["Se Cathedral, Old Goa", 15.5039, 73.9123, "heritage", 1, 30, "07:30", "18:00", [], 0, 0, "any"],
+      ["Fort Aguada", 15.4920, 73.7735, "heritage", 0, 75, "09:30", "18:00", [], 0, 1, "sunset"],
+      ["Chapora Fort", 15.6061, 73.7363, "viewpoint", 0, 60, "09:00", "17:30", [], 0, 0, "sunset"],
+      ["Fontainhas Latin Quarter walk", 15.4960, 73.8330, "heritage", 0, 90, "08:00", "19:00", [], 0, 1, "morning"],
+      ["Anjuna Wednesday Flea Market", 15.5740, 73.7410, "market", 0, 150, "09:00", "18:00", [0, 1, 3, 4, 5, 6], 0, 0, "afternoon", [11, 12, 1, 2, 3, 4]],
+      ["Arpora Saturday Night Market", 15.5600, 73.7660, "market", 0, 150, "18:00", "23:59", [0, 1, 2, 3, 4, 6], 0, 0, "night", [11, 12, 1, 2, 3, 4]],
+      ["Palolem Beach", 15.0100, 74.0232, "beach", 0, 180, "00:00", "23:59", [], 0, 0, "afternoon"],
+      ["Sahakari Spice Farm, Ponda", 15.4027, 74.0270, "experience", 0, 150, "09:00", "16:00", [], 500, 0, "morning"],
+      ["Dudhsagar Falls jeep safari", 15.3144, 74.3143, "nature", 0, 420, "07:00", "17:00", [], 600, 0, "morning", [10, 11, 12, 1, 2, 3, 4, 5]],
+      ["Goa State Museum", 15.4950, 73.8290, "museum", 1, 75, "09:30", "17:30", [6], 0, 0, "any"],
+      ["Mandovi river sunset cruise", 15.5010, 73.8320, "experience", 0, 75, "17:30", "19:30", [], 500, 0, "sunset"]
+    ],
+    "chandigarh": [
+      ["Rock Garden", 30.7525, 76.8101, "park", 0, 90, "09:00", "18:00", [], 30, 1, "any"],
+      ["Sukhna Lake", 30.7421, 76.8188, "lake", 0, 60, "05:00", "21:00", [], 0, 1, "sunset"],
+      ["Zakir Hussain Rose Garden", 30.7461, 76.7820, "park", 0, 45, "06:00", "21:00", [], 0, 0, "morning"],
+      ["Capitol Complex guided tour", 30.7590, 76.8040, "heritage", 0, 90, "10:00", "17:00", [0], 0, 0, "any"],
+      ["Sector 17 Plaza", 30.7398, 76.7827, "market", 0, 60, "10:00", "21:00", [], 0, 0, "evening"]
+    ],
+    "amritsar": [
+      ["Golden Temple (Harmandir Sahib)", 31.6200, 74.8765, "spiritual", 0, 150, "03:00", "22:30", [], 0, 1, "morning"],
+      ["Jallianwala Bagh", 31.6207, 74.8801, "heritage", 0, 45, "06:30", "19:30", [], 0, 1, "any"],
+      ["Wagah Border Beating Retreat", 31.6047, 74.5732, "experience", 0, 240, "14:30", "18:30", [], 0, 1, "afternoon"],
+      ["Partition Museum", 31.6260, 74.8770, "museum", 1, 90, "10:00", "18:00", [0], 10, 0, "any"],
+      ["Gobindgarh Fort", 31.6280, 74.8640, "heritage", 0, 120, "10:00", "22:00", [], 150, 0, "evening"],
+      ["Amritsari kulcha & lassi trail", 31.6250, 74.8750, "food", 0, 90, "08:00", "22:00", [], 0, 0, "morning"]
+    ],
+    "varanasi": [
+      ["Dashashwamedh Ghat Ganga Aarti", 25.3070, 83.0104, "spiritual", 0, 90, "18:00", "20:00", [], 0, 1, "evening"],
+      ["Sunrise boat ride on the Ganges", 25.3000, 83.0100, "experience", 0, 90, "05:30", "08:00", [], 500, 1, "morning"],
+      ["Kashi Vishwanath Temple", 25.3109, 83.0107, "spiritual", 0, 90, "04:00", "23:00", [], 0, 1, "morning"],
+      ["Sarnath", 25.3811, 83.0242, "heritage", 0, 180, "09:00", "17:00", [], 25, 1, "any"],
+      ["Assi Ghat Subah-e-Banaras", 25.2867, 83.0060, "spiritual", 0, 60, "05:00", "07:00", [], 0, 0, "morning"],
+      ["Bharat Kala Bhavan, BHU", 25.2700, 82.9900, "museum", 1, 90, "10:30", "17:00", [6], 20, 0, "any"],
+      ["Old city lanes & street food walk", 25.3100, 83.0080, "food", 0, 120, "16:00", "22:00", [], 0, 0, "evening"]
+    ],
+    "guwahati": [
+      ["Kamakhya Temple", 26.1664, 91.7055, "spiritual", 0, 120, "05:30", "22:00", [], 0, 1, "morning"],
+      ["Umananda Island", 26.1955, 91.7465, "spiritual", 0, 90, "07:00", "17:00", [], 0, 0, "any"],
+      ["Brahmaputra sunset cruise", 26.1900, 91.7500, "experience", 0, 120, "16:00", "19:00", [], 800, 1, "sunset"],
+      ["Assam State Museum", 26.1850, 91.7500, "museum", 1, 90, "10:00", "16:30", [0], 10, 0, "any"],
+      ["Pobitora Wildlife Sanctuary", 26.2310, 92.0550, "wildlife", 0, 300, "06:00", "16:00", [], 100, 0, "morning", [11, 12, 1, 2, 3, 4]]
+    ],
+    "srinagar": [
+      ["Shikara ride on Dal Lake", 34.1000, 74.8500, "lake", 0, 90, "07:00", "19:00", [], 800, 1, "sunset"],
+      ["Nishat Bagh", 34.1260, 74.8790, "park", 0, 75, "09:00", "19:00", [], 25, 1, "any"],
+      ["Shalimar Bagh", 34.1480, 74.8760, "park", 0, 60, "09:00", "19:00", [], 25, 0, "any"],
+      ["Shankaracharya Temple", 34.0780, 74.8360, "spiritual", 0, 90, "07:00", "17:00", [], 0, 0, "morning"],
+      ["Hazratbal Shrine", 34.1280, 74.8410, "spiritual", 0, 45, "06:00", "20:00", [], 0, 0, "any"],
+      ["Gulmarg Gondola day trip", 34.0480, 74.3800, "adventure", 0, 480, "08:00", "17:00", [], 1600, 1, "morning"],
+      ["Indira Gandhi Tulip Garden", 34.0950, 74.8650, "park", 0, 60, "09:00", "19:00", [], 75, 0, "any", [3, 4]],
+      ["Floating vegetable market", 34.0950, 74.8350, "market", 0, 90, "05:00", "07:30", [], 1000, 0, "morning"]
+    ],
+    "thiruvananthapuram": [
+      ["Padmanabhaswamy Temple", 8.4828, 76.9436, "spiritual", 0, 90, "03:30", "19:20", [], 0, 1, "morning"],
+      ["Kovalam Lighthouse Beach", 8.3827, 76.9800, "beach", 0, 180, "00:00", "23:59", [], 0, 1, "afternoon"],
+      ["Napier Museum", 8.5089, 76.9554, "museum", 1, 75, "10:00", "17:00", [0], 10, 0, "any"],
+      ["Varkala Cliff", 8.7370, 76.7030, "viewpoint", 0, 240, "06:00", "21:00", [], 0, 1, "sunset"],
+      ["Poovar backwater boat ride", 8.3120, 77.0730, "nature", 0, 150, "08:00", "17:00", [], 1000, 0, "morning"],
+      ["Kuthiramalika Palace Museum", 8.4830, 76.9450, "museum", 1, 60, "08:30", "17:30", [0], 30, 0, "any"]
+    ],
+    "bhubaneswar": [
+      ["Lingaraj Temple", 20.2382, 85.8338, "spiritual", 0, 60, "06:00", "21:00", [], 0, 1, "morning"],
+      ["Mukteswar Temple", 20.2425, 85.8410, "heritage", 0, 30, "06:00", "18:00", [], 0, 0, "any"],
+      ["Udayagiri & Khandagiri Caves", 20.2630, 85.7860, "heritage", 0, 90, "08:00", "17:00", [], 25, 1, "morning"],
+      ["Konark Sun Temple", 19.8876, 86.0945, "heritage", 0, 300, "06:00", "20:00", [], 40, 1, "morning"],
+      ["Odisha State Museum", 20.2560, 85.8410, "museum", 1, 90, "10:00", "17:00", [0], 10, 0, "any"],
+      ["Nandankanan Zoological Park", 20.3960, 85.8180, "wildlife", 0, 180, "07:30", "17:00", [0], 50, 0, "morning"]
+    ],
+    "indore": [
+      ["Rajwada Palace", 22.7187, 75.8551, "heritage", 0, 60, "10:00", "17:00", [0], 10, 1, "any"],
+      ["Lal Bagh Palace", 22.7010, 75.8470, "heritage", 1, 75, "10:00", "17:00", [0], 10, 0, "any"],
+      ["Sarafa Bazaar night food market", 22.7180, 75.8560, "food", 0, 120, "21:00", "23:59", [], 0, 1, "night"],
+      ["Chappan Dukan", 22.7240, 75.8830, "food", 0, 60, "08:00", "23:00", [], 0, 0, "evening"],
+      ["Khajrana Ganesh Temple", 22.7330, 75.9070, "spiritual", 0, 45, "05:00", "22:00", [], 0, 0, "morning"],
+      ["Mandu day trip", 22.3600, 75.3930, "heritage", 0, 480, "07:00", "18:00", [], 25, 0, "morning"]
+    ],
+    "udaipur": [
+      ["City Palace", 24.5764, 73.6835, "heritage", 1, 150, "09:30", "17:30", [], 300, 1, "morning"],
+      ["Lake Pichola boat ride", 24.5720, 73.6800, "lake", 0, 60, "10:00", "18:00", [], 500, 1, "sunset"],
+      ["Jagdish Temple", 24.5794, 73.6838, "spiritual", 0, 30, "05:00", "22:00", [], 0, 0, "morning"],
+      ["Saheliyon ki Bari", 24.6030, 73.6870, "park", 0, 60, "09:00", "19:00", [], 10, 0, "any"],
+      ["Sajjangarh Monsoon Palace sunset", 24.5960, 73.6350, "viewpoint", 0, 120, "09:00", "19:00", [], 120, 0, "sunset"],
+      ["Bagore ki Haveli dance show", 24.5800, 73.6820, "experience", 1, 75, "19:00", "20:15", [], 150, 1, "evening"],
+      ["Fateh Sagar Lake promenade", 24.6000, 73.6760, "lake", 0, 60, "06:00", "21:00", [], 0, 0, "evening"]
+    ],
+    "jodhpur": [
+      ["Mehrangarh Fort", 26.2978, 73.0185, "heritage", 0, 180, "09:00", "17:00", [], 200, 1, "morning"],
+      ["Jaswant Thada", 26.3020, 73.0230, "heritage", 0, 45, "09:00", "17:00", [], 50, 0, "any"],
+      ["Umaid Bhawan Palace Museum", 26.2810, 73.0470, "museum", 1, 75, "10:00", "16:30", [], 100, 0, "any"],
+      ["Clock Tower & Sardar Market", 26.2950, 73.0240, "market", 0, 90, "10:00", "21:00", [], 0, 1, "evening"],
+      ["Toorji ka Jhalra stepwell", 26.2940, 73.0200, "heritage", 0, 30, "00:00", "23:59", [], 0, 0, "any"],
+      ["Mandore Gardens", 26.3500, 73.0300, "park", 0, 75, "08:00", "18:00", [], 0, 0, "any"]
+    ],
+    "jaisalmer": [
+      ["Jaisalmer Fort (Sonar Quila)", 26.9124, 70.9126, "heritage", 0, 150, "07:00", "18:00", [], 0, 1, "morning"],
+      ["Patwon ki Haveli", 26.9180, 70.9150, "heritage", 1, 60, "09:00", "18:00", [], 100, 1, "any"],
+      ["Gadisar Lake", 26.9050, 70.9210, "lake", 0, 60, "06:00", "21:00", [], 0, 0, "morning"],
+      ["Sam Sand Dunes camel safari & sunset", 26.8370, 70.5050, "adventure", 0, 240, "15:00", "21:00", [], 1500, 1, "sunset"],
+      ["Bada Bagh cenotaphs", 26.9500, 70.8860, "heritage", 0, 60, "07:00", "19:00", [], 100, 0, "sunset"],
+      ["Kuldhara abandoned village", 26.8400, 70.7900, "heritage", 0, 75, "08:00", "18:00", [], 50, 0, "any"]
+    ],
+    "agra": [
+      ["Taj Mahal", 27.1751, 78.0421, "heritage", 0, 180, "06:00", "18:30", [4], 50, 1, "morning"],
+      ["Agra Fort", 27.1795, 78.0211, "heritage", 0, 120, "06:00", "18:00", [], 50, 1, "any"],
+      ["Mehtab Bagh (Taj sunset view)", 27.1800, 78.0430, "viewpoint", 0, 60, "06:00", "18:30", [], 25, 0, "sunset"],
+      ["Itmad-ud-Daulah (Baby Taj)", 27.1929, 78.0310, "heritage", 0, 60, "06:00", "18:00", [], 30, 0, "any"],
+      ["Fatehpur Sikri", 27.0945, 77.6679, "heritage", 0, 240, "06:00", "18:00", [], 50, 1, "morning"],
+      ["Kinari Bazaar petha & chaat", 27.1830, 78.0180, "food", 0, 75, "10:00", "21:00", [], 0, 0, "evening"]
+    ],
+    "leh": [
+      ["Shanti Stupa", 34.1735, 77.5750, "viewpoint", 0, 60, "05:00", "21:00", [], 0, 1, "sunset"],
+      ["Leh Palace", 34.1650, 77.5850, "heritage", 0, 75, "09:00", "16:00", [], 25, 1, "any"],
+      ["Thiksey Monastery morning prayers", 34.0560, 77.6670, "spiritual", 0, 150, "06:00", "13:00", [], 50, 1, "morning"],
+      ["Hemis Monastery", 33.9120, 77.7030, "spiritual", 0, 180, "08:00", "18:00", [], 100, 0, "any"],
+      ["Magnetic Hill & Sangam confluence", 34.2480, 77.4200, "viewpoint", 0, 180, "08:00", "18:00", [], 0, 0, "any"],
+      ["Pangong Lake day trip", 33.7590, 78.6670, "nature", 0, 720, "06:00", "19:00", [], 400, 1, "morning", [5, 6, 7, 8, 9, 10]],
+      ["Khardung La pass", 34.2780, 77.6040, "adventure", 0, 300, "07:00", "16:00", [], 0, 0, "morning", [5, 6, 7, 8, 9, 10]],
+      ["Hall of Fame Museum", 34.1420, 77.5650, "museum", 1, 75, "09:00", "19:00", [], 100, 0, "any"]
+    ],
+    "dehradun": [
+      ["Robber's Cave (Guchhupani)", 30.3770, 78.0600, "nature", 0, 120, "07:00", "18:00", [], 30, 1, "any"],
+      ["Sahastradhara", 30.3850, 78.1310, "nature", 0, 120, "08:00", "18:00", [], 0, 0, "any"],
+      ["Forest Research Institute", 30.3420, 77.9990, "heritage", 0, 120, "09:00", "17:30", [], 50, 1, "any"],
+      ["Mindrolling Monastery", 30.2700, 78.0000, "spiritual", 0, 60, "08:00", "19:00", [], 0, 0, "any"],
+      ["Mussoorie Mall Road day trip", 30.4590, 78.0660, "viewpoint", 0, 360, "08:00", "21:00", [], 0, 0, "any"]
+    ],
+    "coimbatore": [
+      ["Adiyogi Shiva (Isha Yoga Center)", 10.9720, 76.7400, "spiritual", 0, 180, "06:00", "20:00", [], 0, 1, "evening"],
+      ["Marudamalai Temple", 11.0460, 76.8510, "spiritual", 0, 90, "05:30", "20:30", [], 0, 0, "morning"],
+      ["Kovai Kutralam Falls", 10.9330, 76.6870, "nature", 0, 180, "09:00", "16:00", [], 50, 0, "any"],
+      ["Gass Forest Museum", 11.0180, 76.9390, "museum", 1, 60, "09:00", "17:30", [6], 20, 0, "any"],
+      ["VOC Park", 11.0050, 76.9600, "park", 0, 60, "09:00", "20:00", [1], 10, 0, "evening"]
+    ],
+    "madurai": [
+      ["Meenakshi Amman Temple", 9.9195, 78.1193, "spiritual", 0, 150, "05:00", "21:30", [], 0, 1, "morning"],
+      ["Thirumalai Nayakkar Palace", 9.9150, 78.1240, "heritage", 0, 75, "09:00", "17:00", [], 50, 1, "any"],
+      ["Palace sound & light show", 9.9150, 78.1240, "experience", 0, 60, "18:45", "19:45", [], 50, 0, "evening"],
+      ["Gandhi Memorial Museum", 9.9310, 78.1390, "museum", 1, 75, "10:00", "17:45", [], 0, 0, "any"],
+      ["Vandiyur Mariamman Teppakulam", 9.9100, 78.1450, "lake", 0, 45, "06:00", "20:00", [], 0, 0, "evening"],
+      ["Madurai jigarthanda & idli trail", 9.9200, 78.1200, "food", 0, 90, "07:00", "22:00", [], 0, 0, "evening"]
+    ],
+    "mangaluru": [
+      ["Panambur Beach", 12.9400, 74.8100, "beach", 0, 120, "06:00", "21:00", [], 0, 1, "sunset"],
+      ["Kadri Manjunatha Temple", 12.8870, 74.8560, "spiritual", 0, 60, "06:00", "20:00", [], 0, 0, "morning"],
+      ["St. Aloysius Chapel", 12.8740, 74.8460, "heritage", 1, 45, "08:30", "17:30", [], 0, 1, "any"],
+      ["Tannirbhavi Beach", 12.8960, 74.8130, "beach", 0, 120, "06:00", "19:00", [], 0, 0, "sunset"],
+      ["Mangalorean seafood & ghee roast trail", 12.8700, 74.8430, "food", 0, 90, "12:00", "22:00", [], 0, 0, "evening"]
+    ],
+    "visakhapatnam": [
+      ["RK Beach", 17.7140, 83.3230, "beach", 0, 90, "00:00", "23:59", [], 0, 1, "evening"],
+      ["Kailasagiri hill park", 17.7490, 83.3420, "viewpoint", 0, 120, "10:00", "20:00", [], 10, 1, "sunset"],
+      ["INS Kursura Submarine Museum", 17.7190, 83.3300, "museum", 1, 60, "14:00", "20:30", [0], 70, 1, "afternoon"],
+      ["Rushikonda Beach", 17.7820, 83.3850, "beach", 0, 150, "06:00", "19:00", [], 0, 0, "morning"],
+      ["Borra Caves", 18.2810, 83.0380, "nature", 1, 360, "10:00", "17:00", [], 60, 0, "any"],
+      ["Araku Valley day trip", 18.3270, 82.8770, "nature", 0, 600, "06:00", "19:00", [], 0, 0, "morning"]
+    ],
+    "port_blair": [
+      ["Cellular Jail", 11.6738, 92.7480, "heritage", 0, 90, "09:00", "16:45", [0], 30, 1, "any"],
+      ["Cellular Jail light & sound show", 11.6738, 92.7480, "experience", 0, 60, "18:00", "19:00", [0], 300, 1, "evening"],
+      ["Ross Island (Netaji Subhas Chandra Bose Dweep)", 11.6770, 92.7630, "heritage", 0, 180, "08:30", "16:00", [2], 30, 1, "morning"],
+      ["North Bay snorkelling", 11.6970, 92.7550, "adventure", 0, 210, "08:00", "15:00", [], 1500, 0, "morning"],
+      ["Havelock Island & Radhanagar Beach day trip", 11.9840, 92.9500, "beach", 0, 660, "06:00", "18:00", [], 2500, 1, "morning"],
+      ["Chidiya Tapu sunset", 11.4930, 92.7080, "viewpoint", 0, 150, "15:00", "18:30", [], 0, 0, "sunset"],
+      ["Corbyn's Cove Beach", 11.6450, 92.7520, "beach", 0, 120, "06:00", "18:00", [], 0, 0, "afternoon"],
+      ["Samudrika Naval Marine Museum", 11.6640, 92.7410, "museum", 1, 60, "09:00", "17:30", [0], 50, 0, "any"]
+    ],
+    "mysuru": [
+      ["Mysore Palace", 12.3052, 76.6552, "heritage", 1, 120, "10:00", "17:30", [], 120, 1, "any"],
+      ["Mysore Palace illumination", 12.3052, 76.6552, "experience", 0, 45, "19:00", "19:45", [0, 1, 2, 3, 4, 5], 0, 0, "evening"],
+      ["Chamundi Hills", 12.2724, 76.6710, "spiritual", 0, 120, "07:30", "21:00", [], 0, 1, "morning"],
+      ["Brindavan Gardens musical fountain", 12.4220, 76.5750, "park", 0, 150, "16:00", "20:00", [], 100, 0, "evening"],
+      ["St. Philomena's Church", 12.3210, 76.6590, "heritage", 1, 45, "08:00", "18:00", [], 0, 0, "any"],
+      ["Devaraja Market", 12.3110, 76.6530, "market", 0, 75, "06:00", "20:30", [], 0, 0, "morning"],
+      ["Srirangapatna", 12.4130, 76.6950, "heritage", 0, 180, "09:00", "17:00", [], 25, 0, "any"],
+      ["Mysore Zoo", 12.3020, 76.6650, "wildlife", 0, 150, "08:30", "17:30", [1], 100, 0, "morning"]
+    ],
+    "manali": [
+      ["Hadimba Devi Temple", 32.2487, 77.1810, "spiritual", 0, 60, "08:00", "18:00", [], 0, 1, "morning"],
+      ["Old Manali cafes", 32.2560, 77.1830, "food", 0, 120, "10:00", "23:00", [], 0, 0, "evening"],
+      ["Solang Valley activities", 32.3160, 77.1580, "adventure", 0, 300, "09:00", "17:00", [], 1500, 1, "morning"],
+      ["Atal Tunnel & Sissu", 32.4040, 77.1460, "viewpoint", 0, 360, "08:00", "17:00", [], 0, 1, "morning"],
+      ["Rohtang Pass", 32.3716, 77.2466, "nature", 0, 420, "06:00", "16:00", [1], 550, 0, "morning", [5, 6, 7, 8, 9, 10, 11]],
+      ["Vashisht hot springs & temple", 32.2680, 77.1890, "spiritual", 0, 75, "06:00", "21:00", [], 0, 0, "any"],
+      ["Jogini Waterfall trek", 32.2780, 77.1960, "adventure", 0, 180, "07:00", "17:00", [], 0, 0, "morning", [3, 4, 5, 6, 9, 10, 11]],
+      ["Mall Road", 32.2430, 77.1890, "market", 0, 90, "10:00", "22:00", [], 0, 0, "evening"]
+    ],
+    "shimla": [
+      ["The Ridge & Mall Road", 31.1040, 77.1720, "market", 0, 120, "00:00", "23:59", [], 0, 1, "evening"],
+      ["Christ Church", 31.1048, 77.1750, "heritage", 1, 30, "08:00", "18:00", [], 0, 0, "any"],
+      ["Jakhoo Temple", 31.1010, 77.1830, "spiritual", 0, 90, "07:00", "20:00", [], 0, 1, "morning"],
+      ["Kufri", 31.0980, 77.2670, "adventure", 0, 240, "09:00", "17:00", [], 500, 0, "any"],
+      ["Viceregal Lodge", 31.1040, 77.1420, "heritage", 1, 90, "09:00", "17:00", [0], 250, 1, "any"],
+      ["Kalka-Shimla toy train short ride", 31.1030, 77.1600, "experience", 0, 120, "10:00", "16:00", [], 300, 0, "any"]
+    ],
+    "rishikesh": [
+      ["Triveni Ghat Ganga Aarti", 30.1030, 78.2980, "spiritual", 0, 75, "17:30", "19:30", [], 0, 1, "evening"],
+      ["Laxman Jhula & Ram Jhula walk", 30.1240, 78.3290, "viewpoint", 0, 90, "06:00", "21:00", [], 0, 1, "morning"],
+      ["Beatles Ashram", 30.1170, 78.3150, "heritage", 0, 90, "09:00", "16:00", [], 150, 0, "any"],
+      ["Ganges white-water rafting", 30.1430, 78.3950, "adventure", 0, 240, "08:00", "15:00", [], 1200, 1, "morning", [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]],
+      ["Parmarth Niketan evening aarti", 30.1190, 78.3140, "spiritual", 0, 75, "17:30", "19:30", [], 0, 0, "evening"],
+      ["Neer Garh Waterfall", 30.1450, 78.3380, "nature", 0, 120, "07:00", "17:00", [], 30, 0, "morning"],
+      ["Morning yoga class", 30.1280, 78.3200, "experience", 1, 90, "06:00", "09:00", [], 500, 0, "morning"]
+    ],
+    "darjeeling": [
+      ["Tiger Hill sunrise", 26.9990, 88.2860, "viewpoint", 0, 180, "04:00", "08:00", [], 0, 1, "morning"],
+      ["Batasia Loop & War Memorial", 27.0140, 88.2500, "viewpoint", 0, 45, "05:00", "20:00", [], 20, 0, "morning"],
+      ["Darjeeling Himalayan Railway joyride", 27.0410, 88.2660, "experience", 0, 120, "08:00", "16:00", [], 1600, 1, "any"],
+      ["Happy Valley Tea Estate", 27.0550, 88.2620, "experience", 0, 90, "08:00", "16:00", [6], 100, 1, "morning"],
+      ["Padmaja Naidu Himalayan Zoo & HMI", 27.0580, 88.2550, "wildlife", 0, 150, "08:30", "16:00", [3], 100, 0, "any"],
+      ["Japanese Peace Pagoda", 27.0300, 88.2630, "spiritual", 0, 45, "04:30", "19:00", [], 0, 0, "morning"],
+      ["Chowrasta & Mall Road", 27.0440, 88.2660, "market", 0, 90, "08:00", "21:00", [], 0, 0, "evening"]
+    ],
+    "gangtok": [
+      ["MG Marg", 27.3290, 88.6120, "market", 0, 90, "09:00", "22:00", [], 0, 1, "evening"],
+      ["Rumtek Monastery", 27.2880, 88.5600, "spiritual", 0, 150, "08:00", "17:00", [], 10, 1, "morning"],
+      ["Tsomgo Lake", 27.3760, 88.7620, "nature", 0, 360, "07:00", "15:00", [], 300, 1, "morning"],
+      ["Nathu La Pass", 27.3870, 88.8310, "viewpoint", 0, 480, "07:00", "15:00", [0, 1], 400, 0, "morning"],
+      ["Enchey Monastery", 27.3360, 88.6190, "spiritual", 0, 45, "06:00", "16:00", [], 0, 0, "morning"],
+      ["Gangtok Ropeway", 27.3240, 88.6110, "viewpoint", 0, 45, "09:00", "16:30", [], 120, 0, "any"],
+      ["Banjhakri Falls", 27.3470, 88.5980, "nature", 0, 75, "08:00", "17:00", [], 50, 0, "any"]
+    ],
+    "ooty": [
+      ["Government Botanical Garden", 11.4180, 76.7110, "park", 0, 90, "07:00", "18:30", [], 50, 1, "morning"],
+      ["Ooty Lake boating", 11.4070, 76.6880, "lake", 0, 60, "09:00", "18:00", [], 100, 1, "any"],
+      ["Doddabetta Peak", 11.4020, 76.7360, "viewpoint", 0, 90, "07:00", "18:00", [], 10, 1, "morning"],
+      ["Nilgiri Mountain Railway ride", 11.4060, 76.6970, "experience", 0, 180, "09:00", "16:00", [], 600, 0, "any"],
+      ["Government Rose Garden", 11.4040, 76.7130, "park", 0, 60, "08:00", "18:30", [], 50, 0, "any"],
+      ["Pykara Falls & Lake", 11.4550, 76.6010, "nature", 0, 180, "09:00", "17:00", [], 30, 0, "any"],
+      ["Tea Factory & Museum", 11.3920, 76.7280, "experience", 1, 60, "09:00", "18:00", [], 10, 0, "any"]
+    ],
+    "munnar": [
+      ["Eravikulam National Park", 10.1910, 77.0640, "wildlife", 0, 180, "07:30", "16:00", [], 200, 1, "morning", [4, 5, 6, 7, 8, 9, 10, 11, 12, 1]],
+      ["KDHP Tea Museum", 10.0920, 77.0550, "museum", 1, 75, "09:00", "16:00", [0], 125, 1, "any"],
+      ["Mattupetty Dam & Echo Point", 10.1060, 77.1240, "lake", 0, 120, "09:30", "17:00", [], 30, 0, "any"],
+      ["Top Station viewpoint", 10.1290, 77.2470, "viewpoint", 0, 180, "07:00", "17:00", [], 0, 1, "morning"],
+      ["Attukal Waterfalls", 10.0700, 77.0530, "nature", 0, 75, "08:00", "17:00", [], 0, 0, "any"],
+      ["Tea plantation walk", 10.0430, 77.0640, "experience", 0, 120, "07:00", "17:00", [], 300, 0, "morning"]
+    ],
+    "alleppey": [
+      ["Backwater houseboat day cruise", 9.5130, 76.3550, "experience", 0, 360, "11:00", "17:30", [], 3500, 1, "any"],
+      ["Alleppey Beach", 9.4930, 76.3170, "beach", 0, 90, "06:00", "20:00", [], 0, 0, "sunset"],
+      ["Marari Beach", 9.6010, 76.2990, "beach", 0, 150, "06:00", "19:00", [], 0, 1, "afternoon"],
+      ["Kuttanad village canoe ride", 9.4500, 76.4000, "nature", 0, 150, "07:00", "17:00", [], 800, 1, "morning"],
+      ["Krishnapuram Palace", 9.1520, 76.5050, "museum", 1, 75, "09:00", "16:30", [0], 20, 0, "any"]
+    ],
+    "coorg": [
+      ["Abbey Falls", 12.4560, 75.7180, "nature", 0, 75, "09:00", "17:00", [], 15, 1, "any"],
+      ["Raja's Seat sunset", 12.4180, 75.7340, "viewpoint", 0, 60, "05:30", "19:30", [], 10, 1, "sunset"],
+      ["Dubare Elephant Camp", 12.3680, 75.9040, "wildlife", 0, 180, "08:30", "12:00", [], 50, 1, "morning"],
+      ["Namdroling Golden Temple", 12.4290, 75.9670, "spiritual", 0, 90, "07:00", "18:00", [], 0, 1, "any"],
+      ["Coffee plantation tour", 12.3500, 75.8000, "experience", 0, 150, "09:00", "16:00", [], 600, 0, "morning"],
+      ["Madikeri Fort", 12.4220, 75.7390, "heritage", 0, 45, "10:00", "17:30", [], 0, 0, "any"],
+      ["Talacauvery", 12.3860, 75.4910, "spiritual", 0, 240, "06:00", "18:00", [], 0, 0, "morning"]
+    ],
+    "hampi": [
+      ["Virupaksha Temple", 15.3350, 76.4600, "spiritual", 0, 75, "06:00", "21:00", [], 2, 1, "morning"],
+      ["Vittala Temple & Stone Chariot", 15.3423, 76.4747, "heritage", 0, 150, "08:30", "17:30", [], 40, 1, "morning"],
+      ["Hemakuta Hill sunset", 15.3330, 76.4580, "viewpoint", 0, 75, "06:00", "19:00", [], 0, 1, "sunset"],
+      ["Matanga Hill sunrise", 15.3390, 76.4660, "viewpoint", 0, 120, "05:30", "09:00", [], 0, 0, "morning"],
+      ["Lotus Mahal & Elephant Stables", 15.3180, 76.4710, "heritage", 0, 90, "08:30", "17:30", [], 40, 1, "any"],
+      ["Coracle ride on the Tungabhadra", 15.3440, 76.4640, "experience", 0, 45, "08:00", "17:00", [], 300, 0, "afternoon"],
+      ["Queen's Bath & Royal Enclosure", 15.3170, 76.4660, "heritage", 0, 90, "08:30", "17:30", [], 0, 0, "any"]
+    ],
+    "puducherry": [
+      ["Promenade Beach", 11.9330, 79.8360, "beach", 0, 75, "00:00", "23:59", [], 0, 1, "morning"],
+      ["French Quarter heritage walk", 11.9330, 79.8350, "heritage", 0, 120, "07:00", "19:00", [], 0, 1, "morning"],
+      ["Sri Aurobindo Ashram", 11.9370, 79.8350, "spiritual", 1, 45, "08:00", "18:00", [], 0, 0, "any"],
+      ["Auroville & Matrimandir viewing point", 12.0070, 79.8110, "spiritual", 0, 180, "09:00", "16:30", [], 0, 1, "any"],
+      ["Paradise Beach (boat from Chunnambar)", 11.8800, 79.8200, "beach", 0, 240, "09:00", "17:00", [], 300, 0, "afternoon"],
+      ["Basilica of the Sacred Heart of Jesus", 11.9260, 79.8270, "heritage", 1, 30, "06:00", "20:00", [], 0, 0, "any"],
+      ["Pondicherry Museum", 11.9350, 79.8330, "museum", 1, 60, "09:40", "17:20", [0], 10, 0, "any"]
+    ],
+    "mount_abu": [
+      ["Dilwara Jain Temples", 24.6082, 72.7230, "spiritual", 1, 90, "12:00", "18:00", [], 0, 1, "afternoon"],
+      ["Nakki Lake boating", 24.5950, 72.7100, "lake", 0, 60, "09:00", "19:00", [], 100, 1, "any"],
+      ["Sunset Point", 24.5900, 72.6980, "viewpoint", 0, 60, "16:00", "19:30", [], 0, 1, "sunset"],
+      ["Guru Shikhar", 24.6480, 72.7790, "viewpoint", 0, 120, "07:00", "18:00", [], 0, 0, "morning"],
+      ["Achalgarh Fort & Temple", 24.6280, 72.7680, "heritage", 0, 90, "08:00", "18:00", [], 0, 0, "any"]
+    ],
+    "shillong": [
+      ["Elephant Falls", 25.5376, 91.8216, "nature", 0, 60, "08:00", "17:30", [], 20, 1, "morning"],
+      ["Shillong Peak", 25.5519, 91.873, "viewpoint", 0, 60, "09:00", "16:00", [], 30, 0, "morning"],
+      ["Ward's Lake", 25.5778, 91.8869, "lake", 0, 60, "08:30", "17:30", [], 20, 0, "afternoon"],
+      ["Don Bosco Museum", 25.565, 91.899, "museum", 1, 120, "09:00", "17:30", [6], 200, 0, "any"],
+      ["Nohkalikai Falls, Sohra (Cherrapunji)", 25.2753, 91.6849, "nature", 0, 180, "08:00", "17:00", [], 20, 1, "morning"],
+      ["Mawlynnong village & living root bridge", 25.2017, 91.916, "nature", 0, 240, "08:00", "17:00", [], 50, 1, "morning"],
+      ["Umiam Lake", 25.656, 91.887, "lake", 0, 90, "08:00", "17:30", [], 50, 0, "sunset"],
+      ["Police Bazaar evening market", 25.5745, 91.8826, "market", 0, 90, "10:00", "20:00", [], 0, 0, "evening"]
+    ],
+    "nainital": [
+      ["Naini Lake boating", 29.3842, 79.457, "lake", 0, 60, "08:00", "18:00", [], 210, 1, "any"],
+      ["Naina Devi Temple", 29.3925, 79.4555, "spiritual", 0, 45, "06:00", "21:00", [], 0, 0, "morning"],
+      ["Snow View Point cable car", 29.391, 79.459, "viewpoint", 0, 90, "10:00", "17:00", [], 300, 1, "morning"],
+      ["Tiffin Top", 29.379, 79.442, "viewpoint", 0, 150, "07:00", "17:00", [], 0, 0, "morning"],
+      ["Eco Cave Gardens", 29.394, 79.45, "park", 0, 60, "09:30", "17:30", [], 60, 0, "afternoon"],
+      ["Bhimtal Lake", 29.3436, 79.5592, "lake", 0, 120, "08:00", "18:00", [], 0, 0, "afternoon"],
+      ["Mall Road evening walk", 29.387, 79.457, "market", 0, 90, "10:00", "21:00", [], 0, 0, "evening"]
+    ],
+    "mussoorie": [
+      ["Kempty Falls", 30.49, 78.028, "nature", 0, 90, "08:00", "18:00", [], 50, 1, "morning"],
+      ["Gun Hill ropeway", 30.46, 78.075, "viewpoint", 0, 60, "10:00", "19:00", [], 150, 0, "afternoon"],
+      ["Lal Tibba", 30.458, 78.1, "viewpoint", 0, 45, "08:00", "19:00", [], 0, 1, "sunset"],
+      ["Camel's Back Road walk", 30.462, 78.07, "nature", 0, 60, "06:00", "19:00", [], 0, 0, "morning"],
+      ["Company Garden", 30.47, 78.057, "park", 0, 60, "09:00", "18:00", [], 50, 0, "afternoon"],
+      ["Landour Char Dukan cafes", 30.459, 78.099, "food", 0, 60, "08:00", "20:00", [], 0, 0, "afternoon"]
+    ],
+    "dharamshala": [
+      ["Tsuglagkhang (Dalai Lama Temple)", 32.2325, 76.3243, "spiritual", 0, 90, "05:00", "20:00", [], 0, 1, "morning"],
+      ["Bhagsu Waterfall", 32.244, 76.333, "nature", 0, 120, "06:00", "18:00", [], 0, 0, "morning"],
+      ["Triund trek", 32.26, 76.35, "adventure", 0, 420, "06:00", "17:00", [], 0, 0, "morning", [3, 4, 5, 6, 9, 10, 11]],
+      ["Norbulingka Institute", 32.188, 76.348, "heritage", 0, 90, "09:00", "17:30", [], 100, 1, "any"],
+      ["HPCA Cricket Stadium", 32.197, 76.326, "viewpoint", 0, 45, "09:00", "18:00", [], 50, 0, "afternoon"],
+      ["Kangra Fort", 32.089, 76.251, "heritage", 0, 120, "09:00", "18:00", [], 25, 0, "any"],
+      ["St John in the Wilderness Church", 32.246, 76.315, "heritage", 0, 45, "09:00", "17:00", [], 0, 0, "any"]
+    ],
+    "kodaikanal": [
+      ["Kodai Lake boating", 10.2335, 77.488, "lake", 0, 60, "09:00", "17:30", [], 150, 1, "any"],
+      ["Coaker's Walk", 10.231, 77.495, "viewpoint", 0, 45, "07:00", "19:00", [], 20, 1, "morning"],
+      ["Pillar Rocks", 10.216, 77.471, "viewpoint", 0, 45, "09:00", "17:00", [], 20, 0, "morning"],
+      ["Bryant Park", 10.232, 77.493, "park", 0, 60, "09:00", "18:00", [], 30, 0, "afternoon"],
+      ["Guna Caves", 10.213, 77.463, "nature", 0, 60, "09:00", "17:00", [], 30, 0, "any"],
+      ["Bear Shola Falls", 10.247, 77.481, "nature", 0, 60, "08:00", "17:00", [], 10, 0, "morning"],
+      ["Kurinji Andavar Temple", 10.247, 77.515, "spiritual", 0, 45, "06:00", "19:00", [], 0, 0, "any"]
+    ],
+    "khajuraho": [
+      ["Western Group of Temples", 24.8525, 79.9215, "heritage", 0, 180, "06:00", "18:00", [], 40, 1, "morning"],
+      ["Light and sound show", 24.8525, 79.9215, "experience", 0, 50, "18:30", "19:30", [], 250, 0, "evening"],
+      ["Eastern Group (Jain temples)", 24.848, 79.934, "heritage", 0, 90, "06:00", "18:00", [], 0, 0, "any"],
+      ["Duladeo & Chaturbhuj temples", 24.827, 79.923, "heritage", 0, 60, "06:00", "18:00", [], 0, 0, "afternoon"],
+      ["Panna National Park safari", 24.68, 80.03, "wildlife", 0, 240, "06:00", "17:30", [2], 1500, 0, "morning", [10, 11, 12, 1, 2, 3, 4, 5, 6]],
+      ["Raneh Falls", 24.88, 79.78, "nature", 0, 120, "07:00", "17:00", [], 100, 0, "afternoon"]
+    ],
+    "kanyakumari": [
+      ["Vivekananda Rock Memorial (ferry)", 8.0779, 77.5551, "spiritual", 0, 120, "08:00", "16:00", [], 75, 1, "morning"],
+      ["Thiruvalluvar Statue", 8.0775, 77.5545, "heritage", 0, 45, "08:00", "16:00", [], 0, 0, "morning"],
+      ["Sunrise at the triple-sea confluence", 8.0786, 77.5414, "viewpoint", 0, 60, "05:30", "07:30", [], 0, 1, "morning"],
+      ["Kumari Amman Temple", 8.079, 77.55, "spiritual", 0, 45, "04:30", "20:00", [], 0, 0, "any"],
+      ["Sunset Point", 8.08, 77.539, "viewpoint", 0, 60, "17:00", "19:00", [], 0, 0, "sunset"],
+      ["Padmanabhapuram Palace", 8.25, 77.326, "heritage", 1, 120, "09:00", "16:30", [0], 50, 0, "any"],
+      ["Gandhi Memorial", 8.08, 77.548, "museum", 1, 30, "07:00", "19:00", [], 0, 0, "any"]
+    ],
+    "mahabaleshwar": [
+      ["Venna Lake boating", 17.93, 73.672, "lake", 0, 60, "08:00", "18:00", [], 100, 1, "any"],
+      ["Arthur's Seat", 17.945, 73.625, "viewpoint", 0, 60, "08:00", "18:00", [], 0, 1, "morning"],
+      ["Pratapgad Fort", 17.936, 73.578, "heritage", 0, 150, "09:00", "18:00", [], 20, 1, "morning"],
+      ["Mapro Garden strawberries", 17.901, 73.765, "food", 0, 60, "09:00", "19:00", [], 0, 0, "afternoon"],
+      ["Elephant's Head Point", 17.96, 73.63, "viewpoint", 0, 45, "08:00", "18:00", [], 0, 0, "sunset"],
+      ["Lingmala Falls", 17.91, 73.68, "nature", 0, 60, "09:00", "17:00", [], 20, 0, "morning", [7, 8, 9, 10, 11]]
+    ],
+    "aurangabad": [
+      ["Ellora Caves", 20.0258, 75.178, "heritage", 0, 240, "06:00", "18:00", [1], 40, 1, "morning"],
+      ["Ajanta Caves", 20.5519, 75.7033, "heritage", 0, 300, "09:00", "17:30", [0], 40, 1, "morning"],
+      ["Bibi Ka Maqbara", 19.901, 75.32, "heritage", 0, 60, "08:00", "20:00", [], 25, 1, "sunset"],
+      ["Daulatabad Fort", 19.943, 75.213, "heritage", 0, 150, "06:00", "18:00", [], 25, 0, "morning"],
+      ["Grishneshwar Temple", 20.024, 75.17, "spiritual", 0, 60, "05:30", "21:30", [], 0, 0, "any"],
+      ["Panchakki", 19.899, 75.317, "heritage", 0, 45, "06:00", "20:00", [], 20, 0, "any"]
+    ],
+    "puri": [
+      ["Jagannath Temple", 19.8048, 85.8179, "spiritual", 0, 120, "05:00", "22:00", [], 0, 1, "morning"],
+      ["Konark Sun Temple", 19.8876, 86.0945, "heritage", 0, 150, "06:00", "20:00", [], 40, 1, "morning"],
+      ["Puri Beach", 19.797, 85.827, "beach", 0, 90, "05:00", "20:00", [], 0, 0, "sunset"],
+      ["Chilika Lake dolphin boat (Satapada)", 19.667, 85.44, "nature", 0, 240, "07:00", "17:00", [], 500, 0, "morning"],
+      ["Raghurajpur artist village", 19.889, 85.865, "heritage", 0, 90, "09:00", "18:00", [], 0, 0, "afternoon"],
+      ["Chandrabhaga Beach", 19.865, 86.11, "beach", 0, 60, "06:00", "19:00", [], 0, 0, "afternoon"]
+    ],
+    "tirupati": [
+      ["Sri Venkateswara Temple, Tirumala", 13.6833, 79.3474, "spiritual", 0, 300, "03:00", "23:30", [], 300, 1, "morning"],
+      ["Sri Padmavathi Ammavari Temple", 13.605, 79.449, "spiritual", 0, 60, "05:00", "21:00", [], 0, 0, "any"],
+      ["Silathoranam & Srivari Padalu", 13.695, 79.345, "nature", 0, 60, "06:00", "18:00", [], 0, 0, "afternoon"],
+      ["Talakona Waterfall", 13.81, 79.22, "nature", 0, 180, "08:00", "17:00", [], 50, 0, "morning"],
+      ["Sri Kalahasti Temple", 13.749, 79.698, "spiritual", 0, 90, "06:00", "21:00", [], 0, 0, "any"],
+      ["ISKCON Tirupati", 13.64, 79.4, "spiritual", 0, 45, "04:30", "20:30", [], 0, 0, "evening"]
+    ],
+    "gokarna": [
+      ["Mahabaleshwar Temple", 14.543, 74.317, "spiritual", 0, 45, "06:00", "20:00", [], 0, 1, "morning"],
+      ["Om Beach", 14.5195, 74.32, "beach", 0, 150, "06:00", "19:00", [], 0, 1, "afternoon"],
+      ["Kudle Beach sunset", 14.532, 74.313, "beach", 0, 90, "06:00", "19:30", [], 0, 0, "sunset"],
+      ["Half Moon & Paradise Beach trek", 14.51, 74.32, "adventure", 0, 180, "07:00", "17:00", [], 0, 0, "morning"],
+      ["Mirjan Fort", 14.49, 74.42, "heritage", 0, 60, "08:00", "17:30", [], 25, 0, "any"],
+      ["Yana Rocks", 14.59, 74.57, "nature", 0, 180, "07:00", "17:00", [], 0, 0, "morning"]
+    ]
+  }
+}
