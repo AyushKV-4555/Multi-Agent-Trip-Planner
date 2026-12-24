@@ -22,7 +22,6 @@ class TripState(TypedDict, total=False):
     asked: list[str]  # optional questions already asked once (e.g. budget), never repeated
     question: str  # the follow-up question currently waiting for an answer
 
-    mode_cards: list[dict]
     outbound_options: list[dict]
     return_options: list[dict]
     hotel_options: list[dict]

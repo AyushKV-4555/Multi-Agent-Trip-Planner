@@ -3,7 +3,6 @@
     POST   /api/chat                     one input (text, card choice or form); streams progress (SSE)
     GET    /api/conversations/{id}       where a conversation stands (page refresh / restart)
     GET    /api/bookings?user_id=        the user's bookings
-    GET    /api/bookings/{id}            one booking
     DELETE /api/bookings/{id}?user_id=   cancel (deletes the booking)
     GET    /api/users/{id}/preferences   remembered preferences
     GET    /api/cities                   supported destinations
@@ -193,13 +192,6 @@ def build_router(get: callable) -> APIRouter:
     @router.get("/bookings")
     async def list_bookings(request: Request, user_id: str = Query(pattern=ID)) -> list[dict]:
         return await bookings.list_bookings(get(request).deps.sessions, user_id)
-
-    @router.get("/bookings/{booking_id}")
-    async def get_booking(booking_id: str, request: Request, user_id: str = Query(pattern=ID)) -> dict:
-        b = await bookings.get_booking(get(request).deps.sessions, booking_id)
-        if not b or b.get("user_id", user_id) != user_id:
-            raise HTTPException(404, "Booking not found.")
-        return b
 
     @router.delete("/bookings/{booking_id}")
     async def cancel_booking(booking_id: str, request: Request, user_id: str = Query(pattern=ID)) -> dict:

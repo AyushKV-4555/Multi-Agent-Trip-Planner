@@ -9,6 +9,7 @@ Routing: after any change, nodes go back to `check_details`, which sends the flo
 step that is still incomplete. Changing a detail clears only what depended on it.
 """
 
+import asyncio
 import datetime as dt
 import logging
 from typing import Literal
@@ -19,6 +20,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from app.graph.state import Deps, TripState
+from app.knowledge import Passage
 from app.schemas import MODES, Budget, HotelOption, Itinerary, TransportOption, TripDetails, UserTurn, Weather
 from app.services import bookings, hotels, itinerary, llm, transport
 from app.services import budget as budgets
@@ -34,7 +36,7 @@ from app.services.weather import get_weather
 log = logging.getLogger(__name__)
 
 PLAN_KEYS = {  # what each kind of change invalidates
-    "trip": ["mode_cards", "outbound_options", "return_options", "outbound", "inbound", "hotel_options",
+    "trip": ["outbound_options", "return_options", "outbound", "inbound", "hotel_options",
              "hotel", "budget", "budget_accepted", "weather", "knowledge", "itinerary", "issues", "corrections"],
     "mode": ["outbound_options", "return_options", "outbound", "inbound", "budget", "budget_accepted",
              "itinerary", "issues", "corrections"],
@@ -43,7 +45,7 @@ PLAN_KEYS = {  # what each kind of change invalidates
     "budget": ["budget", "budget_accepted", "issues", "corrections"],
     "itinerary": ["itinerary", "knowledge", "issues", "corrections"],
 }
-EMPTY = {"budget_accepted": False, "corrections": 0, "knowledge": [], "issues": [], "mode_cards": [],
+EMPTY = {"budget_accepted": False, "corrections": 0, "knowledge": [], "issues": [],
          "outbound_options": [], "return_options": [], "hotel_options": []}
 
 
@@ -171,8 +173,6 @@ async def answer_question(state: TripState, runtime: Runtime[Deps], question: st
 
 
 async def _search(kb, city_id: str, query: str, k: int) -> list:
-    import asyncio
-
     return await asyncio.to_thread(kb.search, city_id, query, k)
 
 
@@ -597,8 +597,6 @@ async def write_itinerary(state: TripState, runtime: Runtime[Deps]) -> dict:
     d = details_of(state)
     o, dst = cities_of(d)
     out, back = TransportOption(**state["outbound"]), TransportOption(**state["inbound"])
-    from app.knowledge import Passage
-
     notes = [Passage(**p) for p in state.get("knowledge", [])]
     facts = itinerary.facts(d, o, dst, out, back, HotelOption(**state["hotel"]), Weather(**state["weather"]),
                             notes, state.get("feedback", ""))
