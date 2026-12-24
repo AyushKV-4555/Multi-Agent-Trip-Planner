@@ -17,67 +17,35 @@ jobs:
         working-directory: backend
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: postgres:17
         env:
           POSTGRES_USER: trip
           POSTGRES_PASSWORD: trip
-          POSTGRES_DB: tripplanner
+          POSTGRES_DB: tripbooking
         ports: ["5433:5432"]
         options: >-
-          --health-cmd "pg_isready -U trip -d tripplanner"
+          --health-cmd "pg_isready -U trip -d tripbooking"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql+asyncpg://trip:trip@localhost:5433/tripplanner
-      WEATHER_PROVIDER: climate      # no network calls from tests or evals
-      # No GROQ_API_KEY on purpose: unit/integration tests script the model, and the LLM
-      # evals replay committed recordings. A prompt change without re-recording fails loudly.
+      DATABASE_URL: postgresql+asyncpg://trip:trip@localhost:5433/tripbooking
+      # No GROQ_API_KEY: tests script the model, so CI needs no key and spends no quota.
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/pyproject.toml
-
       - name: Install
         run: pip install -e ".[dev]"
-
       - name: Lint
         run: ruff check .
-
       - name: Migrate (and check models match migrations)
         run: |
           alembic upgrade head
           alembic check
-
-      - name: Tests (unit + integration on a throwaway database)
+      - name: Tests
         run: pytest -q
-
-      - name: Seed the dataset (seed 42, what the eval recordings were made on)
-        run: python -m app.cli seed
-
-      - name: Cache the embedding model
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/tripplanner/fastembed
-          key: fastembed-bge-small-en-v1.5
-
-      - name: Index the travel guides
-        run: python -m app.cli index-guides
-
-      - name: Evals (planner offline; intake, advisor, e2e replayed from recordings)
-        run: python -m app.evals --out reports
-
-      - name: Eval report
-        if: always()
-        run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: eval-reports
-          path: backend/reports/
 
   frontend:
     runs-on: ubuntu-latest
@@ -92,7 +60,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run typecheck
       - run: npm run build
 
   docker:

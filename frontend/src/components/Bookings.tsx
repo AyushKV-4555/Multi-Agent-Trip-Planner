@@ -1,155 +1,97 @@
 import { useEffect, useState } from "react";
-import { getFaults, getTrip, setFaults, type TripStatus, type Turn } from "../api";
-import { inr } from "../format";
+import { cancelBooking, getBookings, type Booking } from "../api";
+import { day, inr, MODE_ICON } from "../format";
+import { ItineraryView } from "./Itinerary";
+import { HotelCard, JourneyCard } from "./Steps";
 
-const LABEL: Record<string, string> = { outbound: "Outbound", return: "Return", stay: "Hotel" };
+/** My bookings: every confirmed trip, with details and cancellation (asks first). */
+export function Bookings({ onOpen }: { onOpen: (conversationId: string) => void }) {
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<Booking | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-const FAULTS: { label: string; hint: string; rules: Record<string, string> }[] = [
-  { label: "Price jump", hint: "Hotel 15% dearer at booking", rules: { "price:stay": "+15%" } },
-  { label: "Hotel sold out", hint: "Room gone since planning", rules: { "requote:stay": "sold_out" } },
-  { label: "Card declined", hint: "Payment fails once", rules: { payment: "declined" } },
-  { label: "Confirm fails", hint: "Hotel fails after payment: watch the rollback", rules: { "confirm:stay": "error" } },
-];
+  const load = () => getBookings().then(setBookings).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
 
-const DISRUPTIONS = [
-  { label: "Outbound cancelled", kind: "cancelled", component: "outbound" },
-  { label: "Return delayed 2h 30m", kind: "delayed", component: "return", delay: 150 },
-  { label: "Waitlist not confirmed (return)", kind: "waitlist_not_confirmed", component: "return" },
-  { label: "Hotel overbooked", kind: "hotel_overbooked", component: "stay" },
-];
-
-interface Props {
-  turn: Turn;
-  demo: boolean;
-  busy: boolean;
-  refreshKey: number;
-  onDisrupt: (kind: string, component: string, delay?: number) => void;
-}
-
-export function Bookings({ turn, demo, busy, refreshKey, onDisrupt }: Props) {
-  const [trip, setTrip] = useState<TripStatus | null>(null);
-  const [rules, setRules] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!turn.trip_id) return;
-    getTrip(turn.thread_id).then(setTrip).catch(() => setTrip(null));
-  }, [turn.thread_id, turn.trip_id, refreshKey]);
-  useEffect(() => {
-    if (demo) getFaults().then((f) => setRules(f.rules)).catch(() => {});
-  }, [demo, refreshKey]);
-
-  const toggle = async (r: Record<string, string>) => {
-    const on = Object.keys(r).every((k) => rules[k] === r[k]);
-    const next = { ...rules };
-    for (const k of Object.keys(r)) {
-      if (on) delete next[k];
-      else next[k] = r[k];
+  const cancel = async (b: Booking) => {
+    try {
+      await cancelBooking(b.id);
+      setConfirming(null);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
     }
-    setRules((await setFaults(next)).rules);
   };
 
-  const active = trip?.bookings.filter((b) => b.status === "confirmed") ?? [];
-  const cancelled = trip?.bookings.filter((b) => b.status === "cancelled") ?? [];
-
   return (
-    <div className="space-y-5">
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold">Bookings</h3>
-          {trip && <span className="text-xs text-stone-500">{trip.trip_id} · plan v{trip.version}</span>}
-        </div>
-        {active.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">
-            {turn.status === "cancelled" ? "This trip was cancelled." : "Nothing booked yet. Approve the plan to book it."}
-          </p>
-        ) : (
-          <table className="mt-2 w-full text-sm">
-            <tbody>
-              {active.map((b) => (
-                <tr key={b.pnr} className="border-b border-stone-100 align-top">
-                  <td className="py-2 pr-2 text-stone-500">{LABEL[b.component]}</td>
-                  <td className="py-2 pr-2">{b.description}</td>
-                  <td className="py-2 pr-2 font-mono text-xs">{b.pnr}</td>
-                  <td className="py-2 pr-2">
-                    <span className={`rounded px-1.5 py-0.5 text-xs ${b.ticket_status?.startsWith("WL") ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}`}>
-                      {b.ticket_status ?? "CNF"}
-                    </span>
-                  </td>
-                  <td className="py-2 text-right tabular-nums">{inr(b.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {cancelled.length > 0 && (
-          <div className="mt-3 text-xs text-stone-500">
-            Cancelled: {cancelled.map((b) => `${LABEL[b.component]} ${b.pnr} (refunded ${inr(b.refunded)})`).join(" · ")}
-          </div>
-        )}
-        {trip && trip.payments.length > 0 && (
-          <div className="mt-3 space-y-0.5 text-xs text-stone-500">
-            {trip.payments.map((p) => (
-              <div key={p.id}>💳 {p.id}: {inr(p.amount)} {p.status.replace("_", " ")}{p.refunded ? `, ${inr(p.refunded)} refunded` : ""}</div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {demo && (
-        <section className="rounded-xl border border-dashed border-violet-300 bg-violet-50/50 p-4">
-          <h3 className="font-semibold text-violet-900">Demo controls</h3>
-          <p className="text-xs text-violet-800/70">
-            Mock suppliers behind real interfaces. Inject a fault, then approve; or simulate a supplier event on a booked trip.
-          </p>
-          <div className="mt-3 text-xs font-medium uppercase tracking-wide text-violet-900/60">Next booking</div>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {FAULTS.map((f) => {
-              const on = Object.keys(f.rules).every((k) => rules[k] === f.rules[k]);
-              return (
-                <button key={f.label} title={f.hint} onClick={() => toggle(f.rules)}
-                  className={`rounded-full border px-3 py-1 text-sm ${on ? "border-violet-700 bg-violet-700 text-white" : "border-violet-300 bg-white text-violet-900"}`}>
-                  {on ? "✓ " : ""}{f.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-3 text-xs font-medium uppercase tracking-wide text-violet-900/60">Supplier events</div>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {DISRUPTIONS.map((d) => (
-              <button key={d.label} disabled={busy || turn.status !== "booked"}
-                onClick={() => onDisrupt(d.kind, d.component, d.delay)}
-                className="rounded-full border border-violet-300 bg-white px-3 py-1 text-sm text-violet-900 disabled:opacity-40">
-                {d.label}
+    <div className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto p-4">
+      <h2 className="mb-4 text-xl font-semibold text-slate-900">My bookings</h2>
+      {error && <p className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {bookings === null && <p className="text-sm text-slate-500">Loading…</p>}
+      {bookings?.length === 0 && <p className="text-sm text-slate-500">No bookings yet. Plan a trip to get started.</p>}
+      <div className="space-y-3">
+        {bookings?.map((b) => (
+          <div key={b.id} className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center gap-3 p-4">
+              <div className="mr-auto">
+                <div className="text-xs font-medium tracking-wide text-slate-500">{b.id}</div>
+                <div className="font-semibold text-slate-900">
+                  {MODE_ICON[b.plan.outbound.mode]} {b.origin_name} → {b.destination_name}
+                </div>
+                <div className="text-sm text-slate-600">
+                  {day(b.start_date)} – {day(b.end_date)} · {b.travellers} traveller(s) · {b.plan.hotel.name}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-bold tabular-nums">{inr(b.total)}</div>
+                <div className="text-xs text-teal-700">Confirmed</div>
+              </div>
+              <button onClick={() => setOpen(open === b.id ? null : b.id)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:border-teal-600">
+                {open === b.id ? "Hide" : "Details"}
               </button>
-            ))}
+              <button onClick={() => setConfirming(b)}
+                className="rounded-lg border border-rose-300 px-3 py-1.5 text-sm text-rose-700 hover:bg-rose-50">
+                Cancel
+              </button>
+            </div>
+            {open === b.id && (
+              <div className="space-y-3 border-t border-slate-200 bg-slate-50 p-4">
+                <JourneyCard t={b.plan.outbound} travellers={b.travellers} />
+                <JourneyCard t={b.plan.inbound} travellers={b.travellers} />
+                <HotelCard h={b.plan.hotel} nights={b.plan.budget.nights} />
+                {b.plan.itinerary && <ItineraryView it={b.plan.itinerary} weather={b.plan.weather} />}
+                {b.conversation_id && (
+                  <button onClick={() => onOpen(b.conversation_id!)} className="text-sm text-teal-800 underline">
+                    Open the planning conversation
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          {turn.status !== "booked" && <p className="mt-1 text-xs text-violet-800/60">Supplier events need a booked trip.</p>}
-        </section>
-      )}
+        ))}
+      </div>
 
-      {trip && trip.events.length > 0 && (
-        <section>
-          <h3 className="mb-2 text-sm font-semibold text-stone-500">Audit trail</h3>
-          <ol className="space-y-1 border-l-2 border-stone-200 pl-3 font-mono text-xs">
-            {trip.events.map((e, i) => (
-              <li key={i} className={eventTone(e.type)}>
-                <span className="text-stone-400">{new Date(e.at).toLocaleTimeString("en-GB")}</span>{" "}
-                <span className="font-semibold">{e.type}</span>{" "}
-                <span className="text-stone-500">
-                  {Object.entries(e.detail).filter(([k]) => k !== "compensations").map(([k, v]) => `${k}=${String(v)}`).join(" ")}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      {confirming && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl">
+            <h3 className="text-lg font-semibold text-slate-900">Cancel booking {confirming.id}?</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              This removes the booking and its trip details permanently.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setConfirming(null)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:underline">
+                Keep it
+              </button>
+              <button onClick={() => cancel(confirming)}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">
+                Yes, cancel booking
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
-}
-
-function eventTone(type: string) {
-  if (type.includes("failed") || type === "booking_unavailable") return "text-red-700";
-  if (type.startsWith("compensation") || type === "refunded" || type === "cancelled") return "text-amber-700";
-  if (type === "booking_completed" || type === "confirmed" || type === "rebooked") return "text-teal-700";
-  return "text-stone-700";
 }

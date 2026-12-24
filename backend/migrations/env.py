@@ -7,7 +7,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import get_settings
-from app.db.models import Base
+from app.models import Base
 
 config = context.config
 if config.config_file_name and config.attributes.get("configure_logger", True):

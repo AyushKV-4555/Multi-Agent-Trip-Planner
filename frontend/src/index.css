@@ -17,12 +17,6 @@
 .prose-chat a { color: #0f766e; text-decoration: underline; }
 .prose-chat sub { font-size: 0.72rem; color: #78716c; }
 
-.stop-marker {
-  display: flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; border-radius: 9999px; color: white;
-  font: 600 12px/1 var(--font-sans); border: 2px solid white; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
-}
-.hotel-marker { font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
 
 @keyframes pulse-dot { 0%, 100% { opacity: 0.3 } 50% { opacity: 1 } }
 .pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }

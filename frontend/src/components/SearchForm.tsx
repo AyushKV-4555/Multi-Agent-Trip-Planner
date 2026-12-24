@@ -1,54 +1,48 @@
 import { useEffect, useState } from "react";
-import { getCities, type City } from "../api";
+import { getCities, getPreferences, type ChatInput, type City, type Mode } from "../api";
 
 const EXAMPLES = [
-  "4 days in Goa from Mumbai from 15 Jan, 2 adults, budget 90k",
-  "Jaipur from Delhi 5–8 Feb, family of 4 with 2 kids, vegetarian, relaxed pace",
-  "Manali from Delhi next weekend, 3 friends, no flights, 15k per person",
+  "Mumbai se Goa 10 se 14 Feb, hum 2 log, budget 60k, beaches aur seafood",
+  "Jaipur from Delhi, 5 to 8 March, family of 4, vegetarian, heritage and food",
+  "A 3-night Manali trip from Delhi next month for 3 friends, adventure",
 ];
-
-const MODES = [
-  { id: "", label: "Any" },
-  { id: "flight", label: "✈️ Flight" },
-  { id: "train", label: "🚆 Train" },
+const MODES: { id: Mode | ""; label: string }[] = [
+  { id: "", label: "Ask me" }, { id: "flight", label: "✈️ Flight" }, { id: "train", label: "🚆 Train" },
   { id: "bus", label: "🚌 Bus" },
 ];
+const INTERESTS = ["beaches", "heritage", "food", "nature", "adventure", "spiritual", "shopping", "nightlife"];
 
-const longDate = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
-/** The search box of a booking site. It composes the same plain-language request a traveller
- *  could type, so the planner has one way in. */
-export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => void; busy: boolean }) {
+/** The search box of a booking site. The form goes to the planner as structured fields (no AI
+ *  needed to read it); the text box is understood by the LLM, English or Hinglish. */
+export function SearchForm({ onSubmit, busy }: { onSubmit: (input: ChatInput) => void; busy: boolean }) {
   const [cities, setCities] = useState<City[]>([]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [depart, setDepart] = useState("");
   const [ret, setRet] = useState("");
-  const [oneWay, setOneWay] = useState(false);
-  const [adults, setAdults] = useState(2);
-  const [children, setChildren] = useState(0);
+  const [travellers, setTravellers] = useState(2);
   const [budget, setBudget] = useState("");
-  const [mode, setMode] = useState("");
+  const [mode, setMode] = useState<Mode | "">("");
+  const [interests, setInterests] = useState<string[]>([]);
   const [free, setFree] = useState("");
 
-  useEffect(() => { getCities().then(setCities).catch(() => {}); }, []);
+  useEffect(() => {
+    getCities().then(setCities).catch(() => {});
+    getPreferences().then((p) => {  // remembered from the last booking
+      if (p.home_city_name) setFrom((f) => f || p.home_city_name!);
+      if (p.interests?.length) setInterests((i) => (i.length ? i : p.interests));
+    }).catch(() => {});
+  }, []);
 
-  const swap = () => { setFrom(to); setTo(from); };
-  const ready = from.trim() && to.trim() && depart && (oneWay || ret) && !busy;
+  const ready = from.trim() && to.trim() && depart && ret && ret > depart && !busy;
+  const toggle = (i: string) => setInterests((xs) => (xs.includes(i) ? xs.filter((x) => x !== i) : [...xs, i]));
 
   const submit = () => {
     if (!ready) return;
-    const people = [`${adults} adult${adults > 1 ? "s" : ""}`,
-                    children ? `${children} child${children > 1 ? "ren" : ""}` : ""].filter(Boolean).join(" and ");
-    const parts = [
-      `Plan a trip from ${from.trim()} to ${to.trim()}`,
-      oneWay ? `one way on ${longDate(depart)}` : `from ${longDate(depart)} to ${longDate(ret)}`,
-      people,
-      budget ? `total budget ₹${Number(budget).toLocaleString("en-IN")}` : "",
-      mode ? `I'd prefer to travel by ${mode}` : "",
-    ].filter(Boolean);
-    onSearch(parts.join(", ") + ".");
+    onSubmit({ form: {
+      origin: from.trim(), destination: to.trim(), start_date: depart, end_date: ret, travellers, interests,
+      ...(budget ? { budget: Number(budget) } : {}), ...(mode ? { mode } : {}),
+    } });
   };
 
   return (
@@ -57,8 +51,8 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
         <div className="mx-auto max-w-5xl">
           <h2 className="text-2xl font-semibold md:text-3xl">Plan and book your trip across India</h2>
           <p className="mt-1 text-sm text-teal-100">
-            Flights, trains and buses, hotels and a day-by-day plan. You choose each step; nothing is
-            booked until you approve.
+            Transport, hotel, budget and a day-by-day plan for 56 destinations. You choose at every step;
+            nothing is booked until you confirm.
           </p>
         </div>
       </section>
@@ -66,22 +60,14 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
       <div className="mx-auto -mt-20 max-w-5xl px-4">
         <form className="rounded-xl bg-white p-5 shadow-lg ring-1 ring-slate-200"
           onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
-            {[false, true].map((ow) => (
-              <label key={String(ow)} className="flex cursor-pointer items-center gap-1.5">
-                <input type="radio" checked={oneWay === ow} onChange={() => setOneWay(ow)} className="accent-teal-700" />
-                {ow ? "One way" : "Round trip"}
-              </label>
+          <div className="mb-4 flex flex-wrap items-center gap-1 text-xs text-slate-500">
+            Travel by
+            {MODES.map((m) => (
+              <button type="button" key={m.id} onClick={() => setMode(m.id)}
+                className={`rounded-full border px-2.5 py-0.5 ${mode === m.id ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-600 hover:border-slate-400"}`}>
+                {m.label}
+              </button>
             ))}
-            <span className="ml-auto flex items-center gap-1 text-xs text-slate-500">
-              Travel by
-              {MODES.map((m) => (
-                <button type="button" key={m.id} onClick={() => setMode(m.id)}
-                  className={`rounded-full border px-2.5 py-0.5 ${mode === m.id ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-600 hover:border-slate-400"}`}>
-                  {m.label}
-                </button>
-              ))}
-            </span>
           </div>
 
           <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr_0.8fr_0.8fr]">
@@ -89,7 +75,7 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
               <input list="tp-cities" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="City"
                 className="w-full bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-slate-400" />
             </Field>
-            <button type="button" onClick={swap} title="Swap"
+            <button type="button" onClick={() => { setFrom(to); setTo(from); }} title="Swap"
               className="self-center justify-self-center rounded-full border border-slate-300 px-2 py-1 text-slate-500 hover:border-teal-600 hover:text-teal-700">
               ⇄
             </button>
@@ -101,19 +87,17 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
               <input type="date" value={depart} onChange={(e) => setDepart(e.target.value)}
                 className="w-full bg-transparent text-sm font-semibold outline-none" />
             </Field>
-            <Field label="Return" muted={oneWay}>
-              <input type="date" value={oneWay ? "" : ret} disabled={oneWay} min={depart || undefined}
-                onChange={(e) => setRet(e.target.value)}
-                className="w-full bg-transparent text-sm font-semibold outline-none disabled:text-slate-300" />
+            <Field label="Return">
+              <input type="date" value={ret} min={depart || undefined} onChange={(e) => setRet(e.target.value)}
+                className="w-full bg-transparent text-sm font-semibold outline-none" />
             </Field>
           </div>
           <datalist id="tp-cities">
             {cities.map((c) => <option key={c.id} value={c.name}>{c.state}</option>)}
           </datalist>
 
-          <div className="mt-3 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
-            <Field label="Adults (12+)"><Stepper value={adults} min={1} max={9} onChange={setAdults} /></Field>
-            <Field label="Children (2–11)"><Stepper value={children} min={0} max={6} onChange={setChildren} /></Field>
+          <div className="mt-3 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Field label="Travellers"><Stepper value={travellers} min={1} max={9} onChange={setTravellers} /></Field>
             <Field label="Total budget (optional)">
               <div className="flex items-center gap-1 text-base font-semibold">
                 <span className="text-slate-400">₹</span>
@@ -127,22 +111,32 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
               Search
             </button>
           </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            Interests
+            {INTERESTS.map((i) => (
+              <button type="button" key={i} onClick={() => toggle(i)}
+                className={`rounded-full border px-2.5 py-0.5 capitalize ${interests.includes(i) ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-600 hover:border-slate-400"}`}>
+                {i}
+              </button>
+            ))}
+          </div>
         </form>
 
         <div className="mx-auto mt-8 max-w-3xl pb-10">
           <p className="text-center text-xs font-medium uppercase tracking-wide text-slate-500">
-            Or describe the trip in your own words
+            Or describe the trip in your own words (English or Hinglish)
           </p>
-          <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (free.trim() && !busy) onSearch(free.trim()); }}>
+          <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (free.trim() && !busy) onSubmit({ text: free.trim() }); }}>
             <input value={free} onChange={(e) => setFree(e.target.value)} maxLength={2000}
-              placeholder="e.g. A relaxed 3-day Udaipur trip from Ahmedabad for two, vegetarian"
+              placeholder="e.g. Udaipur from Ahmedabad next weekend for two, budget 25k"
               className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-600" />
             <button disabled={!free.trim() || busy}
               className="rounded-lg bg-slate-900 px-5 text-sm font-medium text-white disabled:opacity-40">Plan</button>
           </form>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {EXAMPLES.map((e) => (
-              <button key={e} onClick={() => onSearch(e)} disabled={busy}
+              <button key={e} onClick={() => onSubmit({ text: e })} disabled={busy}
                 className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 hover:border-teal-600 hover:text-teal-800">
                 {e}
               </button>
@@ -150,9 +144,9 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
           </div>
           <div className="mt-10 grid gap-4 text-sm text-slate-600 sm:grid-cols-3">
             {[
-              ["🧭", "You decide", "Pick the travel mode, class and the exact journey from live options."],
-              ["🛡️", "Clear policies", "Cancellation rules, seat availability and fares before you choose."],
-              ["🔁", "Looked after", "Delays and cancellations are handled with rebooking options."],
+              ["🧭", "You decide", "Choose the travel mode, each journey and the hotel from real options."],
+              ["💰", "On budget", "See every cost up front; if it's over, get a cheaper combination."],
+              ["🗓️", "Day by day", "A plan built around your interests, the weather and opening hours."],
             ].map(([icon, title, text]) => (
               <div key={title} className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
                 <div className="text-xl">{icon}</div>
@@ -167,9 +161,9 @@ export function SearchForm({ onSearch, busy }: { onSearch: (text: string) => voi
   );
 }
 
-function Field({ label, children, muted }: { label: string; children: React.ReactNode; muted?: boolean }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className={`block rounded-lg border border-slate-300 px-3 py-2 focus-within:border-teal-600 ${muted ? "bg-slate-50" : ""}`}>
+    <label className="block rounded-lg border border-slate-300 px-3 py-2 focus-within:border-teal-600">
       <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
